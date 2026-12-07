@@ -1,0 +1,20 @@
+{
+  "name": "o-auth-sign-up-with-supabase",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "dev:frontend": "pnpm --filter frontend dev",
+    "dev:frontend:install": "pnpm --filter frontend install",
+    "dev:backend": "pnpm --filter backend start:dev | npx pino-pretty",
+    "dev:backend:install": "pnpm --filter backend install",
+    "dev": "pnpm dev:frontend & pnpm dev:backend",
+    "prisma:generate": "pnpm --filter backend prisma:generate",
+    "prisma:push": "pnpm --filter backend prisma:push",
+    "test:backend": "pnpm --filter backend test:e2e"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "packageManager": "pnpm@10.11.0"
+}
