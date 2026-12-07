@@ -1,0 +1,23 @@
+WHAT WAS FIXED & CONFIGURED:
+
+
+
+AuthService (apps/backend/src/auth/auth.service.ts): Added server-side Supabase token verification in oauthLogin(); added cross-table duplicate email checks (409 Conflict); stripped password hashes from auth responses; added safe name splitting for OAuth users; replaced JWTs with randomBytes(32) tokens for password resets; switched reset emails to HTML; installed @supabase/supabase-js.
+
+DTOs (apps/backend/src/auth/auth.dto.ts): Aligned OAuth provider enum (FACEBOOK, GOOGLE) with Prisma; made fullName optional; added string trimming and lowercase email normalization.
+
+Error & Date Handling (apps/backend/src/lib/): Added 500 error stack trace logging in CustomErrorResponse; updated parseDate to support DD/MM/YYYY, DD-MM-YYYY, and YYYY-MM-DD and throw 400 Bad Request on invalid dates.
+
+Supabase & Database: Created Supabase project (Auth_Supabase_NestJS); configured SUPABASE_URL, SUPABASE_ANON_KEY, and IPv4 Session Pooler DATABASE_URL in .env; pushed Prisma schema to PostgreSQL; verified backend/frontend startup and email/password registration and login.
+
+NOT YET CONFIGURED
+
+Google OAuth: Create OAuth 2.0 Client ID/Secret in Google Cloud Console (redirect URI: https://objruheuddnibpnicwrt.supabase.co/auth/v1/callback), enable Google in Supabase Authentication -> Providers, and configure Site URL and Redirect URLs in Supabase.
+
+Facebook OAuth (Optional): Configure Meta App ID and Secret in Supabase Authentication -> Providers if needed.
+
+Frontend OAuth Callback: Review apps/frontend/ to ensure the OAuth redirect sends Supabase's session.access_token to POST /auth/oauth-login.
+
+Password Reset Emails: Verify SMTP credentials in apps/backend/.env and test POST /auth/forgot-password and POST /auth/reset-password.
+
+Code Cleanup: Remove unused Post import in apps/backend/src/users/users.controller.ts.

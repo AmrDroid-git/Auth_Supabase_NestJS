@@ -1,7 +1,14 @@
-import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  BadRequestException,
+  ConflictException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { InjectPinoLogger, PinoLogger } from 'nestjs-pino';
 import { JwtService } from '@nestjs/jwt';
 import { MailerService } from '@nestjs-modules/mailer';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import * as bcrypt from 'bcrypt';
 import { randomBytes } from 'crypto';
 
@@ -27,10 +34,34 @@ export class AuthService {
     @InjectPinoLogger(AuthService.name) private readonly logger: PinoLogger,
   ) {}
 
+  private getSupabaseClient(): SupabaseClient {
+    const supabaseUrl = process.env.SUPABASE_URL;
+    const supabaseKey = process.env.SUPABASE_ANON_KEY;
+
+    if (!supabaseUrl || !supabaseKey) {
+      this.logger.error(
+        'Missing SUPABASE_URL or SUPABASE_ANON_KEY in environment',
+      );
+      throw new InternalServerErrorException(
+        'OAuth provider is not configured',
+      );
+    }
+
+    return createClient(supabaseUrl, supabaseKey);
+  }
+
+  private splitFullName(fullName: string): { name: string; surname: string } {
+    const [name = '', ...rest] = (fullName || '').trim().split(/\s+/);
+    return {
+      name,
+      surname: rest.join(' '),
+    };
+  }
+
   async register(dto: RegisterDto) {
     this.logger.info({ email: dto.email }, 'Register attempt');
 
-    //check if user already exists
+    // Check if email or phone already exists in standard User table
     const existingUser = await this.prisma.user.findFirst({
       where: {
         OR: [{ email: dto.email }, { phoneNo: dto.phoneNo }],
@@ -42,15 +73,29 @@ export class AuthService {
           { email: dto.email },
           'Registration failed: Email already registered',
         );
-        throw new UnauthorizedException('Email already registered');
+        throw new ConflictException('Email already registered');
       }
       if (existingUser.phoneNo === dto.phoneNo) {
         this.logger.warn(
           { phoneNo: dto.phoneNo },
           'Registration failed: Phone number already registered',
         );
-        throw new UnauthorizedException('Phone number already registered');
+        throw new ConflictException('Phone number already registered');
       }
+    }
+
+    // Check if email already exists in OAuthUser table
+    const existingOAuthUser = await this.prisma.oAuthUser.findUnique({
+      where: { email: dto.email },
+    });
+    if (existingOAuthUser) {
+      this.logger.warn(
+        { email: dto.email, provider: existingOAuthUser.provider },
+        'Registration failed: Email already linked to OAuth account',
+      );
+      throw new ConflictException(
+        `This email is already registered with ${existingOAuthUser.provider}. Please sign in with OAuth.`,
+      );
     }
 
     const hash = await bcrypt.hash(dto.password, 10);
@@ -110,37 +155,78 @@ export class AuthService {
   }
 
   async oauthLogin(dto: OAuthLoginDto) {
-    this.logger.info({ email: dto.email }, 'OAuth login attempt');
+    this.logger.info({ provider: dto.provider }, 'OAuth login attempt');
 
-    const user = await this.prisma.oAuthUser.findUnique({
-      where: { email: dto.email },
+    // Verify the Supabase access token server-side
+    const supabase = this.getSupabaseClient();
+    const { data, error } = await supabase.auth.getUser(dto.token);
+
+    if (error || !data.user?.email) {
+      this.logger.warn(
+        { error: error?.message },
+        'OAuth login failed: Invalid Supabase token',
+      );
+      throw new UnauthorizedException('Invalid or expired OAuth token');
+    }
+
+    const verifiedEmail = data.user.email.trim().toLowerCase();
+
+    // Prevent duplicate email if already registered with email/password
+    const existingPasswordUser = await this.prisma.user.findUnique({
+      where: { email: verifiedEmail },
+    });
+    if (existingPasswordUser) {
+      this.logger.warn(
+        { email: verifiedEmail },
+        'OAuth login failed: Email already registered with password',
+      );
+      throw new ConflictException(
+        'This email is already registered with a password. Please sign in with email and password.',
+      );
+    }
+
+    const existingOAuthUser = await this.prisma.oAuthUser.findUnique({
+      where: { email: verifiedEmail },
     });
 
-    if (user) {
-      this.logger.info({ email: dto.email }, 'OAuth login successful');
+    if (existingOAuthUser) {
+      const { name, surname } = this.splitFullName(existingOAuthUser.fullName);
+      this.logger.info({ email: verifiedEmail }, 'OAuth login successful');
       return this.generateAuthResponse({
-        id: user.id,
-        email: user.email,
-        name: user.fullName.split(' ')[0],
-        surname: user.fullName.split(' ')[1],
-        createdAt: user.createdAt,
-        updatedAt: user.updatedAt,
+        id: existingOAuthUser.id,
+        email: existingOAuthUser.email,
+        name,
+        surname,
+        createdAt: existingOAuthUser.createdAt,
+        updatedAt: existingOAuthUser.updatedAt,
       });
     }
 
+    const resolvedFullName =
+      dto.fullName?.trim() ||
+      data.user.user_metadata?.full_name ||
+      data.user.user_metadata?.name ||
+      verifiedEmail.split('@')[0];
+
     const newUser = await this.prisma.oAuthUser.create({
       data: {
-        email: dto.email,
-        fullName: dto.fullName,
+        email: verifiedEmail,
+        fullName: resolvedFullName,
         provider: dto.provider as Provider,
       },
     });
 
+    const { name, surname } = this.splitFullName(newUser.fullName);
+    this.logger.info(
+      { email: verifiedEmail },
+      'OAuth user created and logged in',
+    );
+
     return this.generateAuthResponse({
       id: newUser.id,
       email: newUser.email,
-      name: newUser.fullName.split(' ')[0],
-      surname: newUser.fullName.split(' ')[1],
+      name,
+      surname,
       createdAt: newUser.createdAt,
       updatedAt: newUser.updatedAt,
     });
@@ -162,17 +248,23 @@ export class AuthService {
         throw new UnauthorizedException('User not found');
       }
 
-      this.logger.info({ email: dto.email, userId: user.id }, 'User found, sending reset link');
-      
+      this.logger.info(
+        { email: dto.email, userId: user.id },
+        'User found, sending reset link',
+      );
+
       await this.sendResetPasswordLink(user.id, dto.email);
-      
+
       return { message: 'Password reset link sent to your email' };
     } catch (error) {
-      this.logger.error({ 
-        email: dto.email, 
-        error: error.message, 
-        stack: error.stack 
-      }, 'Forgot password error');
+      this.logger.error(
+        {
+          email: dto.email,
+          error: error.message,
+          stack: error.stack,
+        },
+        'Forgot password error',
+      );
       throw error;
     }
   }
@@ -208,10 +300,8 @@ export class AuthService {
       throw new BadRequestException('User not found');
     }
 
-    // Hash the new password
     const hashedPassword = await bcrypt.hash(dto.newPassword, 10);
 
-    // Update user password and mark token as used
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: user.id },
@@ -233,18 +323,22 @@ export class AuthService {
     email: string,
   ): Promise<void> {
     try {
-      this.logger.info({ email, userId }, 'Starting password reset link generation');
-      
-      // Generate a secure random token
-      const token = this.generateToken(userId, email).accessToken;
-      
-      // Set expiration to 1 hour from now
+      this.logger.info(
+        { email, userId },
+        'Starting password reset link generation',
+      );
+
+      // Generate a cryptographically random token (not a login JWT)
+      const token = randomBytes(32).toString('hex');
+
       const expiresAt = new Date();
       expiresAt.setHours(expiresAt.getHours() + 1);
 
-      this.logger.info({ email, token: token.substring(0, 8) + '...' }, 'Generated reset token');
+      this.logger.info(
+        { email, token: token.substring(0, 8) + '...' },
+        'Generated reset token',
+      );
 
-      // Save the reset token to database
       await this.prisma.passwordResetToken.create({
         data: {
           email,
@@ -255,7 +349,6 @@ export class AuthService {
 
       this.logger.info({ email }, 'Reset token saved to database');
 
-      // Create reset URL
       const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${token}`;
 
       const htmlContent = `
@@ -332,17 +425,20 @@ export class AuthService {
       await this.mailerService.sendMail({
         to: email,
         subject: 'Password Reset Request',
-        text: htmlContent,
+        html: htmlContent,
       });
 
       this.logger.info({ email }, 'Password reset email sent successfully');
     } catch (error) {
-      this.logger.error({ 
-        email, 
-        userId, 
-        error: error.message, 
-        stack: error.stack 
-      }, 'Error sending password reset link');
+      this.logger.error(
+        {
+          email,
+          userId,
+          error: error.message,
+          stack: error.stack,
+        },
+        'Error sending password reset link',
+      );
       throw error;
     }
   }
@@ -356,10 +452,18 @@ export class AuthService {
   }
 
   private generateAuthResponse(user: UserDto): AuthResponseDto {
-    const token = this.generateToken(user.id, user.email);
+    const safeUser: UserDto = {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      surname: user.surname,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
+    const token = this.generateToken(safeUser.id, safeUser.email);
     return {
       ...token,
-      user: user,
+      user: safeUser,
     };
   }
 }
