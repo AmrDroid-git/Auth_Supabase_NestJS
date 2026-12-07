@@ -1,2 +1,0 @@
-packages:
-  - apps/*    # This includes both frontend and backend

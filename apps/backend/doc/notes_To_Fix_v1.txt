@@ -1,0 +1,55 @@
+====================================================================
+PROJECT AUDIT & ARCHITECTURE NOTES (Auth_Supabase_NestJS)
+====================================================================
+
+1. HOW TO PREVENT THE SAME EMAIL IN BOTH `User` AND `OAuthUser`
+--------------------------------------------------------------------
+Because Postgres `@unique` only enforces uniqueness within a single table,
+you can prevent cross-table duplicate emails in two ways:
+
+- Option A (Recommended - Merge into 1 Table):
+  Combine `User` and `OAuthUser` into a single `User` model. Make
+  `password`, `surname`, `dateOfBirth`, and `phoneNo` optional (`String?`,
+  `DateTime?`), and add `fullName String?`. One `@unique` constraint on
+  `email` then guarantees no duplicate accounts at the database level.
+
+- Option B (Keep 2 Tables - Backend Service Guard):
+  Before creating a record in `auth.service.ts`:
+  * On email/password signup: check both `prisma.user` AND `prisma.oAuthUser`
+    for the email. If found in `OAuthUser`, reject with an error telling the
+    user to sign in with Google/Facebook instead.
+  * On OAuth login: check both `prisma.oAuthUser` AND `prisma.user` for the
+    email. If found in `User`, either link/return that account or reject with
+    a clear message ("Email already registered with password").
+
+2. DATABASE & PRISMA SCHEMA NOTES (`apps/backend/prisma/schema.prisma`)
+--------------------------------------------------------------------
+- Custom Client Output:
+  Prisma generates into `apps/backend/generated/prisma` instead of
+  `node_modules/@prisma/client`. Always run `pnpm prisma:generate` after
+  schema changes so imports resolve properly.
+- Provider Enum Scope:
+  `enum Provider` currently supports `EMAIL`, `FACEBOOK`, and `GOOGLE`
+  (GitHub/LinkedIn excluded for now).
+  * Note: `OAuthUser.provider` currently has `@default(EMAIL)`—remove that
+    default so OAuth users must explicitly pass `GOOGLE` or `FACEBOOK`.
+- Unlinked Reset Tokens:
+  `PasswordResetToken.email` has no `@relation` to `User`. Deleting a user
+  will leave orphaned reset tokens unless cleaned up manually.
+
+3. MONOREPO & ENVIRONMENT SETUP NOTES
+--------------------------------------------------------------------
+- Workspace File:
+  Ensure root file is named `pnpm-workspace.yaml` (with a hyphen, not a dot)
+  and remove any duplicate `apps/backend/pnpm-lock.yaml`.
+- Backend Env File Name:
+  README specifies `apps/backend/.local.env`, whereas Prisma CLI looks for
+  `apps/backend/.env` by default. Ensure `DATABASE_URL` is readable by both
+  NestJS and Prisma before running `pnpm prisma:push`.
+- Unused Frontend OAuth UI:
+  Frontend has `GithubButton.tsx` and `LinkedInButton.tsx` components—hide
+  or remove them from the UI if only Email, Google, and Facebook are enabled.
+
+
+
+

@@ -1,6 +1,6 @@
-'use client';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
 
 import {
   Anchor,
@@ -18,21 +18,21 @@ import {
   Box,
   Button,
   Modal,
-} from '@mantine/core';
-import { useForm } from '@mantine/form';
-import { upperFirst, useToggle } from '@mantine/hooks';
-import { notifications } from '@mantine/notifications';
-import { IconCircleCheckFilled, IconCircleX } from '@tabler/icons-react';
+} from "@mantine/core";
+import { useForm } from "@mantine/form";
+import { upperFirst, useToggle } from "@mantine/hooks";
+import { notifications } from "@mantine/notifications";
+import { IconCircleCheckFilled, IconCircleX } from "@tabler/icons-react";
 
-import { FacebookButton } from '../Buttons/FacebookButton';
-import { GoogleButton } from '../Buttons/GoogleButton';
-import { supabase } from '../../../lib/supabase/client';
-import { getValidationRules } from '../../../lib/auth/helpers/validate-sessions';
-import { authAPI } from '../../../lib/api/auth-api';
-import { sessionManager } from '../../../lib/auth/session';
+import { FacebookButton } from "../Buttons/FacebookButton";
+import { GoogleButton } from "../Buttons/GoogleButton";
+import { supabase } from "../../../lib/supabase/client";
+import { getValidationRules } from "../../../lib/auth/helpers/validate-sessions";
+import { authAPI } from "../../../lib/api/auth-api";
+import { sessionManager } from "../../../lib/auth/session";
 
 export default function SignUpForm(props: PaperProps) {
-  const [type, toggle] = useToggle(['login', 'register']);
+  const [type, toggle] = useToggle(["login", "register"]);
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [forgotPasswordModal, setForgotPasswordModal] = useState(false);
@@ -40,13 +40,13 @@ export default function SignUpForm(props: PaperProps) {
 
   const form = useForm({
     initialValues: {
-      name: '',
-      surname: '',
-      email: '',
-      dateOfBirth: '',
-      password: '',
-      confirmPassword: '',
-      phoneNo: '',
+      name: "",
+      surname: "",
+      email: "",
+      dateOfBirth: "",
+      password: "",
+      confirmPassword: "",
+      phoneNo: "",
       terms: true,
     },
     validate: getValidationRules(type),
@@ -54,10 +54,10 @@ export default function SignUpForm(props: PaperProps) {
 
   const forgotPasswordForm = useForm({
     initialValues: {
-      email: '',
+      email: "",
     },
     validate: {
-      email: (value) => (/^\S+@\S+$/.test(value) ? null : 'Invalid email'),
+      email: (value) => (/^\S+@\S+$/.test(value) ? null : "Invalid email"),
     },
   });
 
@@ -75,23 +75,25 @@ export default function SignUpForm(props: PaperProps) {
       });
 
       notifications.show({
-        title: 'Success',
-        message: 'Password reset link sent to your email!',
-        color: 'green',
+        title: "Success",
+        message: "Password reset link sent to your email!",
+        color: "green",
         icon: <IconCircleCheckFilled size={20} />,
-        position: 'top-center',
+        position: "top-center",
       });
 
       setForgotPasswordModal(false);
       forgotPasswordForm.reset();
     } catch (error: any) {
-      const errorMessage = error.response?.data?.error?.message?.message || 'Failed to send reset email';
+      const errorMessage =
+        error.response?.data?.error?.message?.message ||
+        "Failed to send reset email";
       notifications.show({
-        title: 'Error',
+        title: "Error",
         message: errorMessage,
-        color: 'red',
+        color: "red",
         icon: <IconCircleX size={20} />,
-        position: 'top-center',
+        position: "top-center",
       });
     } finally {
       setForgotPasswordLoading(false);
@@ -107,8 +109,8 @@ export default function SignUpForm(props: PaperProps) {
     const validation = form.validate();
     if (validation.hasErrors) {
       const messages = {
-        login: 'Please enter a valid email and password',
-        register: 'Please fill in all required fields'
+        login: "Please enter a valid email and password",
+        register: "Please fill in all required fields",
       } as const;
       return;
     }
@@ -116,7 +118,7 @@ export default function SignUpForm(props: PaperProps) {
     setLoading(true);
 
     try {
-      if (type === 'register') {
+      if (type === "register") {
         // Handle registration
         const response = await authAPI.register({
           name: form.values.name,
@@ -126,18 +128,18 @@ export default function SignUpForm(props: PaperProps) {
           password: form.values.password,
           phoneNo: form.values.phoneNo,
         });
-        
-        router.push('/user-dashboard');
+
+        router.push("/user-dashboard");
 
         // Save session data
         sessionManager.setAuth(response, response.user);
 
         notifications.show({
-          title: 'Success',
-          message: 'Registration successful!',
-          color: 'green',
+          title: "Success",
+          message: "Registration successful!",
+          color: "green",
           icon: <IconCircleCheckFilled size={20} />,
-          position: 'top-center',
+          position: "top-center",
         });
       } else {
         // Handle login
@@ -150,41 +152,49 @@ export default function SignUpForm(props: PaperProps) {
         sessionManager.setAuth(response, response.user);
 
         notifications.show({
-          title: 'Success',
-          message: 'Login successful!',
-          color: 'green',
+          title: "Success",
+          message: "Login successful!",
+          color: "green",
           icon: <IconCircleCheckFilled size={20} />,
-          position: 'top-center',
+          position: "top-center",
         });
 
-        router.push('/user-dashboard');
+        router.push("/user-dashboard");
       }
     } catch (error: any) {
-      const errorMessage = error.response?.data?.error?.message?.message || 'Authentication failed';
+      const errorMessage =
+        error.response?.data?.error?.message?.message ||
+        "Authentication failed";
       notifications.show({
-        title: 'Error',
+        title: "Error",
         message: errorMessage,
-        color: 'red',
+        color: "red",
         icon: <IconCircleX size={20} />,
-        position: 'top-center',
+        position: "top-center",
       });
     } finally {
       setLoading(false);
     }
   };
 
-  const loginWith = async (provider: 'google' | 'facebook' | 'github' | 'linkedin') => {
+  const loginWith = async (
+    provider: "google" | "facebook" | "github" | "linkedin",
+  ) => {
     await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: 'https://o-auth-sign-up-with-supabase.vercel.app/o-auth',
+        redirectTo: `${window.location.origin}/o-auth`,
       },
     });
   };
 
   return (
     <Box pos="relative">
-      <LoadingOverlay visible={loading} zIndex={1000} overlayProps={{ radius: "sm", blur: 2 }} />
+      <LoadingOverlay
+        visible={loading}
+        zIndex={1000}
+        overlayProps={{ radius: "sm", blur: 2 }}
+      />
 
       <Container
         size="sm"
@@ -197,10 +207,9 @@ export default function SignUpForm(props: PaperProps) {
           Happy To See You !
         </Title>
         <Text c="dimmed" size="md" ta="center" mt={5} mb={20}>
-          {type === 'register'
-            ? 'Create your account to get started'
-            : 'Sign in to your account'
-          }
+          {type === "register"
+            ? "Create your account to get started"
+            : "Sign in to your account"}
         </Text>
 
         <Paper
@@ -208,33 +217,39 @@ export default function SignUpForm(props: PaperProps) {
           shadow="sm"
           p={{ base: 20, sm: 30 }}
           radius="md"
-          style={{ width: '100%', minWidth: '400px' }}
+          style={{ width: "100%", minWidth: "400px" }}
           bg="white"
           {...props}
         >
-
-          {
-            type === 'login' && (
-              <>
-                <Group grow mb="md" mt="md">
-                  <GoogleButton radius="xl" onClick={() => loginWith('google')}>Google</GoogleButton>
-                  <FacebookButton radius="xl" onClick={() => loginWith('facebook')}>Facebook</FacebookButton>
-                </Group>
-                {/* <Group grow mb="md" mt="md">
+          {type === "login" && (
+            <>
+              <Group grow mb="md" mt="md">
+                <GoogleButton radius="xl" onClick={() => loginWith("google")}>
+                  Google
+                </GoogleButton>
+                <FacebookButton
+                  radius="xl"
+                  onClick={() => loginWith("facebook")}
+                >
+                  Facebook
+                </FacebookButton>
+              </Group>
+              {/* <Group grow mb="md" mt="md">
                   <GithubButton radius="xl" onClick={() => loginWith('github')}>Github</GithubButton>
                   <LinkedInButton radius="xl" onClick={() => loginWith('linkedin')}>LinkedIn</LinkedInButton>
                 </Group> */}
 
-                <Divider label="Or continue with email" labelPosition="center" my="md" />
-
-              </>
-            )
-          }
-
+              <Divider
+                label="Or continue with email"
+                labelPosition="center"
+                my="md"
+              />
+            </>
+          )}
 
           <form onSubmit={handleSubmit}>
             <Stack gap="sm">
-              {type === 'register' && (
+              {type === "register" && (
                 <>
                   <Group grow gap="sm" wrap="wrap">
                     <TextInput
@@ -244,7 +259,7 @@ export default function SignUpForm(props: PaperProps) {
                       radius="md"
                       size="sm"
                       style={{ flex: 1, minWidth: 200 }}
-                      {...form.getInputProps('name')}
+                      {...form.getInputProps("name")}
                     />
                     <TextInput
                       required
@@ -253,7 +268,7 @@ export default function SignUpForm(props: PaperProps) {
                       radius="md"
                       size="sm"
                       style={{ flex: 1, minWidth: 200 }}
-                      {...form.getInputProps('surname')}
+                      {...form.getInputProps("surname")}
                     />
                   </Group>
 
@@ -262,22 +277,22 @@ export default function SignUpForm(props: PaperProps) {
                       required
                       label="Date of Birth"
                       type="date"
-                      max={new Date().toISOString().split('T')[0]}
+                      max={new Date().toISOString().split("T")[0]}
                       radius="md"
                       size="sm"
                       style={{ flex: 1, minWidth: 200 }}
-                      {...form.getInputProps('dateOfBirth')}
+                      {...form.getInputProps("dateOfBirth")}
                     />
                     <TextInput
                       required
                       label="Phone Number"
                       placeholder="e.g. +49 157 777 77 77"
-                      type='tel'
+                      type="tel"
                       radius="md"
                       size="sm"
                       value={form.values.phoneNo}
                       style={{ flex: 1, minWidth: 200 }}
-                      {...form.getInputProps('phoneNo')}
+                      {...form.getInputProps("phoneNo")}
                     />
                   </Group>
                 </>
@@ -289,7 +304,7 @@ export default function SignUpForm(props: PaperProps) {
                 placeholder="e.g. jhon.doe@gmail.com"
                 radius="md"
                 size="sm"
-                {...form.getInputProps('email')}
+                {...form.getInputProps("email")}
               />
 
               <PasswordInput
@@ -298,10 +313,10 @@ export default function SignUpForm(props: PaperProps) {
                 placeholder="Your password"
                 radius="md"
                 size="sm"
-                {...form.getInputProps('password')}
+                {...form.getInputProps("password")}
               />
 
-              {type === 'login' && (
+              {type === "login" && (
                 <Anchor
                   component="button"
                   type="button"
@@ -309,30 +324,30 @@ export default function SignUpForm(props: PaperProps) {
                   onClick={() => setForgotPasswordModal(true)}
                   size="xs"
                   ta="right"
-                  style={{ alignSelf: 'flex-end' }}
+                  style={{ alignSelf: "flex-end" }}
                 >
                   Forgot password?
                 </Anchor>
               )}
 
-              {type === 'register' && (
+              {type === "register" && (
                 <PasswordInput
                   required
                   label="Confirm Password"
                   placeholder="Confirm your password"
                   radius="md"
                   size="sm"
-                  {...form.getInputProps('confirmPassword')}
+                  {...form.getInputProps("confirmPassword")}
                 />
               )}
 
-              {type === 'register' && (
+              {type === "register" && (
                 <Text size="xs" fw={600} c="dimmed" ta="center" mt={5}>
-                  By signing up, you accept our{' '}
+                  By signing up, you accept our{" "}
                   <Anchor href="/terms" size="xs">
                     Terms of Service
-                  </Anchor>{' '}
-                  and{' '}
+                  </Anchor>{" "}
+                  and{" "}
                   <Anchor href="/privacy" size="xs">
                     Privacy Policy
                   </Anchor>
@@ -347,10 +362,10 @@ export default function SignUpForm(props: PaperProps) {
                 c="dimmed"
                 onClick={() => toggle()}
                 size="xs"
-                style={{ textAlign: 'center' }}
+                style={{ textAlign: "center" }}
               >
-                {type === 'register'
-                  ? 'Already have an account? Login'
+                {type === "register"
+                  ? "Already have an account? Login"
                   : "Don't have an account? Register"}
               </Anchor>
               <Button type="submit" radius="md" size="sm" loading={loading}>
@@ -371,16 +386,17 @@ export default function SignUpForm(props: PaperProps) {
       >
         <Stack gap="md">
           <Text size="sm" c="dimmed">
-            Enter your email address and we'll send you a link to reset your password.
+            Enter your email address and we'll send you a link to reset your
+            password.
           </Text>
-          
+
           <TextInput
             required
             label="Email"
             placeholder="Enter your email"
             radius="md"
             size="sm"
-            {...forgotPasswordForm.getInputProps('email')}
+            {...forgotPasswordForm.getInputProps("email")}
           />
 
           <Group justify="flex-end" gap="sm">
