@@ -2,7 +2,7 @@
     <div class="auth-container">
         <h1 class="auth-title">Auth Settings</h1>
         <p class="auth-subtitle">
-            Control whether new registrations require Gmail OTP verification
+            Manage Gmail OTP verification and Cloudflare CAPTCHA protection
         </p>
 
         <div class="mantine-paper">
@@ -11,65 +11,109 @@
                 Loading current configuration...
             </p>
             } @else {
+            <!-- 1. Email OTP Verification Toggle -->
             <div style="
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 14px 16px;
+            padding: 16px;
             border-radius: 8px;
-            margin-bottom: 18px;
+            margin-bottom: 16px;
             border: 1px solid;
           " [style.background]="emailVerificationEnabled() ? '#e7f5ff' : '#fff4e6'"
                 [style.border-color]="emailVerificationEnabled() ? '#a5d8ff' : '#ffd8a8'">
-                <div>
-                    <div style="font-size: 13px; color: #495057; font-weight: 600;">
-                        Email Verification Status
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                    <div>
+                        <div style="font-size: 13px; color: #495057; font-weight: 600;">
+                            1. Gmail OTP Verification
+                        </div>
+                        <div style="font-size: 14px; font-weight: 700; margin-top: 2px;"
+                            [style.color]="emailVerificationEnabled() ? '#1971c2' : '#d9480f'">
+                            {{
+                            emailVerificationEnabled()
+                            ? 'ENABLED (6-digit code required)'
+                            : 'DISABLED (Instant registration)'
+                            }}
+                        </div>
                     </div>
-                    <div style="font-size: 15px; font-weight: 700; margin-top: 2px;"
-                        [style.color]="emailVerificationEnabled() ? '#1971c2' : '#d9480f'">
-                        {{
-                        emailVerificationEnabled()
-                        ? 'ENABLED (6-digit Gmail OTP required)'
-                        : 'DISABLED (Instant account creation)'
-                        }}
-                    </div>
+
+                    <span style="
+                padding: 4px 10px;
+                border-radius: 999px;
+                font-size: 12px;
+                font-weight: 700;
+                color: #ffffff;
+              " [style.background]="emailVerificationEnabled() ? '#228be6' : '#fd7e14'">
+                        {{ emailVerificationEnabled() ? 'ON' : 'OFF' }}
+                    </span>
                 </div>
 
-                <span style="
-              padding: 4px 10px;
-              border-radius: 999px;
-              font-size: 12px;
-              font-weight: 700;
-              color: #ffffff;
-            " [style.background]="emailVerificationEnabled() ? '#228be6' : '#fd7e14'">
-                    {{ emailVerificationEnabled() ? 'ON' : 'OFF' }}
-                </span>
+                <p style="font-size: 12.5px; color: #495057; line-height: 1.45; margin-bottom: 12px;">
+                    Requires new users to verify their Gmail address with a 6-digit code before creating their account.
+                </p>
+
+                <button type="button" class="mantine-btn full-width"
+                    [style.background]="emailVerificationEnabled() ? '#fa5252' : '#2f9e44'"
+                    [disabled]="savingVerification()" (click)="toggleEmailVerification()">
+                    @if (savingVerification()) {
+                    Updating...
+                    } @else if (emailVerificationEnabled()) {
+                    Disable Email Verification
+                    } @else {
+                    Enable Email Verification
+                    }
+                </button>
             </div>
 
-            <p style="font-size: 13.5px; color: #495057; line-height: 1.55; margin-bottom: 20px;">
-                @if (emailVerificationEnabled()) {
-                New users must verify ownership of their Gmail address using a 6-digit code (valid for 4 minutes) before
-                their account is created.
-                } @else {
-                New users bypass Gmail verification and are created and logged in immediately after submitting the
-                registration form.
-                }
-            </p>
+            <!-- 2. Cloudflare CAPTCHA Toggle -->
+            <div style="
+            padding: 16px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+            border: 1px solid;
+          " [style.background]="captchaEnabled() ? '#e7f5ff' : '#fff4e6'"
+                [style.border-color]="captchaEnabled() ? '#a5d8ff' : '#ffd8a8'">
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                    <div>
+                        <div style="font-size: 13px; color: #495057; font-weight: 600;">
+                            2. Cloudflare Turnstile CAPTCHA
+                        </div>
+                        <div style="font-size: 14px; font-weight: 700; margin-top: 2px;"
+                            [style.color]="captchaEnabled() ? '#1971c2' : '#d9480f'">
+                            {{
+                            captchaEnabled()
+                            ? 'ENABLED (Anti-bot check active)'
+                            : 'DISABLED (No CAPTCHA challenge)'
+                            }}
+                        </div>
+                    </div>
 
-            <button type="button" class="mantine-btn full-width"
-                [style.background]="emailVerificationEnabled() ? '#fa5252' : '#2f9e44'" [disabled]="saving()"
-                (click)="toggleVerification()">
-                @if (saving()) {
-                Updating...
-                } @else if (emailVerificationEnabled()) {
-                Disable Email Verification
-                } @else {
-                Enable Email Verification
-                }
-            </button>
+                    <span style="
+                padding: 4px 10px;
+                border-radius: 999px;
+                font-size: 12px;
+                font-weight: 700;
+                color: #ffffff;
+              " [style.background]="captchaEnabled() ? '#228be6' : '#fd7e14'">
+                        {{ captchaEnabled() ? 'ON' : 'OFF' }}
+                    </span>
+                </div>
+
+                <p style="font-size: 12.5px; color: #495057; line-height: 1.45; margin-bottom: 12px;">
+                    Protects Login, Register, and Password Reset from automated bots and brute-force attacks.
+                </p>
+
+                <button type="button" class="mantine-btn full-width"
+                    [style.background]="captchaEnabled() ? '#fa5252' : '#2f9e44'" [disabled]="savingCaptcha()"
+                    (click)="toggleCaptcha()">
+                    @if (savingCaptcha()) {
+                    Updating...
+                    } @else if (captchaEnabled()) {
+                    Disable CAPTCHA
+                    } @else {
+                    Enable CAPTCHA
+                    }
+                </button>
+            </div>
 
             <div style="
-            margin-top: 18px;
             padding-top: 14px;
             border-top: 1px solid #e9ecef;
             text-align: center;

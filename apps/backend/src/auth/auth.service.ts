@@ -26,12 +26,14 @@ import {
   ResendResetCodeDto,
   VerifyEmailDto,
   ResendVerificationDto,
+  UpdateVerificationSettingDto,
 } from '@auth/auth.dto';
 
 const CODE_EXPIRY_MS = 4 * 60 * 1000; // 4 minutes
 const MAX_RESENDS = 3;
 const MAX_ATTEMPTS = 5;
 const EMAIL_VERIFICATION_SETTING_KEY = 'EMAIL_VERIFICATION_ENABLED';
+const CAPTCHA_SETTING_KEY = 'CAPTCHA_ENABLED';
 
 @Injectable()
 export class AuthService {
@@ -80,7 +82,100 @@ export class AuthService {
     return randomInt(100000, 1000000).toString();
   }
 
+  private async isEmailVerificationEnabled(): Promise<boolean> {
+    const setting = await this.prisma.systemSetting.findUnique({
+      where: { key: EMAIL_VERIFICATION_SETTING_KEY },
+    });
+    return setting ? setting.value === 'true' : true;
+  }
+
+  private async isCaptchaEnabled(): Promise<boolean> {
+    const setting = await this.prisma.systemSetting.findUnique({
+      where: { key: CAPTCHA_SETTING_KEY },
+    });
+    return setting ? setting.value === 'true' : true;
+  }
+
+  async getAuthSettings() {
+    const [emailVerificationEnabled, captchaEnabled] = await Promise.all([
+      this.isEmailVerificationEnabled(),
+      this.isCaptchaEnabled(),
+    ]);
+    return {
+      emailVerificationEnabled,
+      captchaEnabled,
+      turnstileSiteKey:
+        process.env.TURNSTILE_SITE_KEY || '3x00000000000000000000FF',
+    };
+  }
+
+  async updateAuthSettings(dto: UpdateVerificationSettingDto) {
+    if (typeof dto.emailVerificationEnabled === 'boolean') {
+      await this.prisma.systemSetting.upsert({
+        where: { key: EMAIL_VERIFICATION_SETTING_KEY },
+        create: {
+          key: EMAIL_VERIFICATION_SETTING_KEY,
+          value: String(dto.emailVerificationEnabled),
+        },
+        update: {
+          value: String(dto.emailVerificationEnabled),
+        },
+      });
+    }
+
+    if (typeof dto.captchaEnabled === 'boolean') {
+      await this.prisma.systemSetting.upsert({
+        where: { key: CAPTCHA_SETTING_KEY },
+        create: {
+          key: CAPTCHA_SETTING_KEY,
+          value: String(dto.captchaEnabled),
+        },
+        update: {
+          value: String(dto.captchaEnabled),
+        },
+      });
+    }
+
+    this.logger.info(dto, 'Auth settings updated');
+    return this.getAuthSettings();
+  }
+
+  private async verifyCaptcha(token?: string): Promise<void> {
+    const captchaEnabled = await this.isCaptchaEnabled();
+    if (!captchaEnabled) {
+      return;
+    }
+
+    if (!token) {
+      throw new BadRequestException('Please complete the CAPTCHA verification');
+    }
+
+    const secret =
+      process.env.TURNSTILE_SECRET_KEY || '1x0000000000000000000000000000000AA';
+
+    const response = await fetch(
+      'https://challenges.cloudflare.com/turnstile/v0/siteverify',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          secret,
+          response: token,
+        }),
+      },
+    );
+
+    const data = (await response.json()) as { success: boolean };
+    if (!data.success) {
+      this.logger.warn('CAPTCHA verification failed');
+      throw new BadRequestException(
+        'CAPTCHA verification failed. Please try again.',
+      );
+    }
+  }
+
   async register(dto: RegisterDto) {
+    await this.verifyCaptcha(dto.captchaToken);
     this.logger.info({ email: dto.email }, 'Register request');
 
     const existingUser = await this.prisma.user.findFirst({
@@ -110,7 +205,6 @@ export class AuthService {
     const parsedDob = parseDate(dto.dateOfBirth);
     const verificationEnabled = await this.isEmailVerificationEnabled();
 
-    // Instant registration when email verification toggle is OFF
     if (!verificationEnabled) {
       const user = await this.prisma.user.create({
         data: {
@@ -135,7 +229,6 @@ export class AuthService {
       };
     }
 
-    // Standard OTP verification flow when toggle is ON
     const activePendingPhone = await this.prisma.pendingVerification.findFirst({
       where: {
         phoneNo: dto.phoneNo,
@@ -189,34 +282,6 @@ export class AuthService {
       expiresAt: expiresAt.toISOString(),
       resendsRemaining: MAX_RESENDS,
     };
-  }
-
-  private async isEmailVerificationEnabled(): Promise<boolean> {
-    const setting = await this.prisma.systemSetting.findUnique({
-      where: { key: EMAIL_VERIFICATION_SETTING_KEY },
-    });
-    // Default to true if not set yet
-    return setting ? setting.value === 'true' : true;
-  }
-
-  async getVerificationSetting() {
-    const enabled = await this.isEmailVerificationEnabled();
-    return { emailVerificationEnabled: enabled };
-  }
-
-  async updateVerificationSetting(enabled: boolean) {
-    await this.prisma.systemSetting.upsert({
-      where: { key: EMAIL_VERIFICATION_SETTING_KEY },
-      create: {
-        key: EMAIL_VERIFICATION_SETTING_KEY,
-        value: String(enabled),
-      },
-      update: {
-        value: String(enabled),
-      },
-    });
-    this.logger.info({ enabled }, 'Email verification setting updated');
-    return { emailVerificationEnabled: enabled };
   }
 
   async verifyEmail(dto: VerifyEmailDto): Promise<AuthResponseDto> {
@@ -390,6 +455,7 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
+    await this.verifyCaptcha(dto.captchaToken);
     this.logger.info({ email: dto.email }, 'Login attempt');
 
     const user = await this.prisma.user.findUnique({
@@ -472,6 +538,7 @@ export class AuthService {
   }
 
   async forgotPassword(dto: ForgotPasswordDto) {
+    await this.verifyCaptcha(dto.captchaToken);
     this.logger.info({ email: dto.email }, 'Forgot password OTP request');
 
     const oauthUser = await this.prisma.oAuthUser.findUnique({

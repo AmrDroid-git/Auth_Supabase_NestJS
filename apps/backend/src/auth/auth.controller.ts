@@ -28,13 +28,13 @@ export class AuthController {
   @Get('verification-setting')
   @HttpCode(HttpStatus.OK)
   getVerificationSetting() {
-    return this.authService.getVerificationSetting();
+    return this.authService.getAuthSettings();
   }
 
   @Patch('verification-setting')
   @HttpCode(HttpStatus.OK)
   updateVerificationSetting(@Body() dto: UpdateVerificationSettingDto) {
-    return this.authService.updateVerificationSetting(dto.enabled);
+    return this.authService.updateAuthSettings(dto);
   }
 
   @Post('register')

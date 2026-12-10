@@ -18,17 +18,26 @@ export class RegisterDto {
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   email: string;
+
   @IsString()
   @MinLength(8)
   password: string;
+
   @IsString()
   name: string;
+
   @IsString()
   surname: string;
+
   @IsString()
   dateOfBirth: string;
+
   @IsString()
   phoneNo: string;
+
+  @IsOptional()
+  @IsString()
+  captchaToken?: string;
 }
 
 export class OAuthLoginDto {
@@ -37,11 +46,14 @@ export class OAuthLoginDto {
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   email: string;
+
   @IsOptional()
   @IsString()
   fullName?: string;
+
   @IsEnum(['FACEBOOK', 'GOOGLE'])
   provider: string;
+
   @IsString()
   token: string;
 }
@@ -52,22 +64,32 @@ export class LoginDto {
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   email: string;
+
   @IsString()
   @MinLength(8)
   password: string;
+
+  @IsOptional()
+  @IsString()
+  captchaToken?: string;
 }
 
 export class UserDto {
   @IsUUID()
   id: string;
+
   @IsEmail()
   email: string;
+
   @IsString()
   name: string;
+
   @IsString()
   surname: string;
+
   @IsDate()
   createdAt: Date;
+
   @IsDate()
   updatedAt: Date;
 }
@@ -75,8 +97,10 @@ export class UserDto {
 export class AuthResponseDto {
   @IsString()
   accessToken: string;
+
   @IsNumber()
   expiresIn: number;
+
   @IsObject()
   user: UserDto;
 }
@@ -87,6 +111,10 @@ export class ForgotPasswordDto {
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   email: string;
+
+  @IsOptional()
+  @IsString()
+  captchaToken?: string;
 }
 
 export class ResetPasswordDto {
@@ -134,6 +162,11 @@ export class ResendVerificationDto {
 }
 
 export class UpdateVerificationSettingDto {
+  @IsOptional()
   @IsBoolean()
-  enabled: boolean;
+  emailVerificationEnabled?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  captchaEnabled?: boolean;
 }

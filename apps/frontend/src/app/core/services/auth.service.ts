@@ -11,10 +11,6 @@ export const USER_KEY = 'user_data';
 export const PENDING_VERIFY_KEY = 'pending_verification';
 export const PENDING_RESET_KEY = 'pending_password_reset';
 
-export type RegisterResponse =
-  | ({ requiresVerification: true } & PendingVerificationState)
-  | ({ requiresVerification: false } & AuthResponse);
-
 export interface AuthResponse {
   accessToken: string;
   expiresIn?: number;
@@ -26,6 +22,16 @@ export interface PendingVerificationState {
   email: string;
   expiresAt: string;
   resendsRemaining: number;
+}
+
+export type RegisterResponse =
+  | ({ requiresVerification: true } & PendingVerificationState)
+  | ({ requiresVerification: false } & AuthResponse);
+
+export interface AuthSettings {
+  emailVerificationEnabled: boolean;
+  captchaEnabled: boolean;
+  turnstileSiteKey: string;
 }
 
 export interface AppNotification {
@@ -111,35 +117,33 @@ export class AuthService {
     sessionStorage.removeItem(PENDING_RESET_KEY);
   }
 
-  async login(payload: { email: string; password: string }): Promise<AuthResponse> {
+  async getAuthSettings(): Promise<AuthSettings> {
+    return firstValueFrom(
+      this.http.get<AuthSettings>(`${environment.apiUrl}/auth/verification-setting`),
+    );
+  }
+
+  async updateAuthSettings(patch: Partial<AuthSettings>): Promise<AuthSettings> {
+    return firstValueFrom(
+      this.http.patch<AuthSettings>(`${environment.apiUrl}/auth/verification-setting`, patch),
+    );
+  }
+
+  async login(payload: {
+    email: string;
+    password: string;
+    captchaToken?: string;
+  }): Promise<AuthResponse> {
     const secureData = {
       email: payload.email,
       password: hashPassword(payload.password),
+      ...(payload.captchaToken ? { captchaToken: payload.captchaToken } : {}),
     };
     const res = await firstValueFrom(
       this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, secureData),
     );
     this.saveSession(res);
     return res;
-  }
-
-  async getVerificationSetting(): Promise<{ emailVerificationEnabled: boolean }> {
-    return firstValueFrom(
-      this.http.get<{ emailVerificationEnabled: boolean }>(
-        `${environment.apiUrl}/auth/verification-setting`,
-      ),
-    );
-  }
-
-  async updateVerificationSetting(
-    enabled: boolean,
-  ): Promise<{ emailVerificationEnabled: boolean }> {
-    return firstValueFrom(
-      this.http.patch<{ emailVerificationEnabled: boolean }>(
-        `${environment.apiUrl}/auth/verification-setting`,
-        { enabled },
-      ),
-    );
   }
 
   async register(payload: {
@@ -149,6 +153,7 @@ export class AuthService {
     email: string;
     password: string;
     phoneNo: string;
+    captchaToken?: string;
   }): Promise<RegisterResponse> {
     const secureData = {
       ...payload,
@@ -187,10 +192,11 @@ export class AuthService {
     return res;
   }
 
-  async forgotPassword(email: string): Promise<PendingVerificationState> {
+  async forgotPassword(email: string, captchaToken?: string): Promise<PendingVerificationState> {
     const res = await firstValueFrom(
       this.http.post<PendingVerificationState>(`${environment.apiUrl}/auth/forgot-password`, {
         email,
+        ...(captchaToken ? { captchaToken } : {}),
       }),
     );
     this.setPendingReset(res);
