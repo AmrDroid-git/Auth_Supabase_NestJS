@@ -1,4 +1,12 @@
-import { Body, Controller, Post, HttpCode, HttpStatus } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Patch,
+  Post,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
 
 import {
   RegisterDto,
@@ -9,12 +17,25 @@ import {
   ResendResetCodeDto,
   VerifyEmailDto,
   ResendVerificationDto,
+  UpdateVerificationSettingDto,
 } from '@auth/auth.dto';
 import { AuthService } from '@auth/auth.service';
 
 @Controller('auth')
 export class AuthController {
   constructor(private authService: AuthService) {}
+
+  @Get('verification-setting')
+  @HttpCode(HttpStatus.OK)
+  getVerificationSetting() {
+    return this.authService.getVerificationSetting();
+  }
+
+  @Patch('verification-setting')
+  @HttpCode(HttpStatus.OK)
+  updateVerificationSetting(@Body() dto: UpdateVerificationSettingDto) {
+    return this.authService.updateVerificationSetting(dto.enabled);
+  }
 
   @Post('register')
   @HttpCode(HttpStatus.CREATED)

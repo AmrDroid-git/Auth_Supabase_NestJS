@@ -31,6 +31,7 @@ import {
 const CODE_EXPIRY_MS = 4 * 60 * 1000; // 4 minutes
 const MAX_RESENDS = 3;
 const MAX_ATTEMPTS = 5;
+const EMAIL_VERIFICATION_SETTING_KEY = 'EMAIL_VERIFICATION_ENABLED';
 
 @Injectable()
 export class AuthService {
@@ -80,7 +81,7 @@ export class AuthService {
   }
 
   async register(dto: RegisterDto) {
-    this.logger.info({ email: dto.email }, 'Register verification request');
+    this.logger.info({ email: dto.email }, 'Register request');
 
     const existingUser = await this.prisma.user.findFirst({
       where: {
@@ -105,6 +106,36 @@ export class AuthService {
       );
     }
 
+    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const parsedDob = parseDate(dto.dateOfBirth);
+    const verificationEnabled = await this.isEmailVerificationEnabled();
+
+    // Instant registration when email verification toggle is OFF
+    if (!verificationEnabled) {
+      const user = await this.prisma.user.create({
+        data: {
+          email: dto.email,
+          password: hashedPassword,
+          name: dto.name,
+          surname: dto.surname,
+          dateOfBirth: parsedDob,
+          phoneNo: dto.phoneNo,
+          provider: Provider.EMAIL,
+        },
+      });
+
+      this.logger.info(
+        { email: user.email },
+        'User registered immediately (email verification disabled)',
+      );
+
+      return {
+        requiresVerification: false,
+        ...this.generateAuthResponse(user),
+      };
+    }
+
+    // Standard OTP verification flow when toggle is ON
     const activePendingPhone = await this.prisma.pendingVerification.findFirst({
       where: {
         phoneNo: dto.phoneNo,
@@ -118,11 +149,9 @@ export class AuthService {
       );
     }
 
-    const hashedPassword = await bcrypt.hash(dto.password, 10);
     const code = this.generateSixDigitCode();
     const codeHash = this.hashCode('verify', dto.email, code);
     const expiresAt = new Date(Date.now() + CODE_EXPIRY_MS);
-    const parsedDob = parseDate(dto.dateOfBirth);
 
     await this.prisma.pendingVerification.upsert({
       where: { email: dto.email },
@@ -154,11 +183,40 @@ export class AuthService {
     await this.sendVerificationCodeEmail(dto.email, dto.name, code);
 
     return {
+      requiresVerification: true,
       message: 'Verification code sent to your email',
       email: dto.email,
       expiresAt: expiresAt.toISOString(),
       resendsRemaining: MAX_RESENDS,
     };
+  }
+
+  private async isEmailVerificationEnabled(): Promise<boolean> {
+    const setting = await this.prisma.systemSetting.findUnique({
+      where: { key: EMAIL_VERIFICATION_SETTING_KEY },
+    });
+    // Default to true if not set yet
+    return setting ? setting.value === 'true' : true;
+  }
+
+  async getVerificationSetting() {
+    const enabled = await this.isEmailVerificationEnabled();
+    return { emailVerificationEnabled: enabled };
+  }
+
+  async updateVerificationSetting(enabled: boolean) {
+    await this.prisma.systemSetting.upsert({
+      where: { key: EMAIL_VERIFICATION_SETTING_KEY },
+      create: {
+        key: EMAIL_VERIFICATION_SETTING_KEY,
+        value: String(enabled),
+      },
+      update: {
+        value: String(enabled),
+      },
+    });
+    this.logger.info({ enabled }, 'Email verification setting updated');
+    return { emailVerificationEnabled: enabled };
   }
 
   async verifyEmail(dto: VerifyEmailDto): Promise<AuthResponseDto> {

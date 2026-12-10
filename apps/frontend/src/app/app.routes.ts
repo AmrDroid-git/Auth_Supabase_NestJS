@@ -7,6 +7,11 @@ export const routes: Routes = [
     loadComponent: () => import('./pages/auth/auth').then((m) => m.AuthPageComponent),
   },
   {
+    path: 'auth-settings',
+    loadComponent: () =>
+      import('./pages/auth-settings/auth-settings').then((m) => m.AuthSettingsComponent),
+  },
+  {
     path: 'verify-email',
     loadComponent: () =>
       import('./pages/verify-email/verify-email').then((m) => m.VerifyEmailComponent),

@@ -65,7 +65,7 @@ export class AuthPageComponent implements OnInit {
     this.loading.set(true);
     try {
       if (mode === 'register') {
-        await this.auth.register({
+        const res = await this.auth.register({
           name: this.name,
           surname: this.surname,
           dateOfBirth: this.dateOfBirth,
@@ -73,12 +73,18 @@ export class AuthPageComponent implements OnInit {
           password: this.password,
           phoneNo: this.phoneNo,
         });
-        this.auth.showNotification(
-          'success',
-          'Code Sent',
-          'Please check your Gmail (and Spam folder) for your 6-digit code.',
-        );
-        this.router.navigate(['/verify-email']);
+
+        if (res.requiresVerification) {
+          this.auth.showNotification(
+            'success',
+            'Code Sent',
+            'Please check your Gmail (and Spam folder) for your 6-digit code.',
+          );
+          this.router.navigate(['/verify-email']);
+        } else {
+          this.auth.showNotification('success', 'Account Created', 'Registration successful!');
+          this.router.navigate(['/user-dashboard']);
+        }
       } else {
         await this.auth.login({
           email: this.email,

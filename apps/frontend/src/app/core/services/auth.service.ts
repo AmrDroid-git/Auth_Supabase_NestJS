@@ -11,6 +11,10 @@ export const USER_KEY = 'user_data';
 export const PENDING_VERIFY_KEY = 'pending_verification';
 export const PENDING_RESET_KEY = 'pending_password_reset';
 
+export type RegisterResponse =
+  | ({ requiresVerification: true } & PendingVerificationState)
+  | ({ requiresVerification: false } & AuthResponse);
+
 export interface AuthResponse {
   accessToken: string;
   expiresIn?: number;
@@ -119,6 +123,25 @@ export class AuthService {
     return res;
   }
 
+  async getVerificationSetting(): Promise<{ emailVerificationEnabled: boolean }> {
+    return firstValueFrom(
+      this.http.get<{ emailVerificationEnabled: boolean }>(
+        `${environment.apiUrl}/auth/verification-setting`,
+      ),
+    );
+  }
+
+  async updateVerificationSetting(
+    enabled: boolean,
+  ): Promise<{ emailVerificationEnabled: boolean }> {
+    return firstValueFrom(
+      this.http.patch<{ emailVerificationEnabled: boolean }>(
+        `${environment.apiUrl}/auth/verification-setting`,
+        { enabled },
+      ),
+    );
+  }
+
   async register(payload: {
     name: string;
     surname: string;
@@ -126,15 +149,19 @@ export class AuthService {
     email: string;
     password: string;
     phoneNo: string;
-  }): Promise<PendingVerificationState> {
+  }): Promise<RegisterResponse> {
     const secureData = {
       ...payload,
       password: hashPassword(payload.password),
     };
     const res = await firstValueFrom(
-      this.http.post<PendingVerificationState>(`${environment.apiUrl}/auth/register`, secureData),
+      this.http.post<RegisterResponse>(`${environment.apiUrl}/auth/register`, secureData),
     );
-    this.setPendingVerification(res);
+    if (res.requiresVerification) {
+      this.setPendingVerification(res);
+    } else {
+      this.saveSession(res);
+    }
     return res;
   }
 

@@ -1,0 +1,84 @@
+<div class="auth-screen">
+    <div class="auth-container">
+        <h1 class="auth-title">Auth Settings</h1>
+        <p class="auth-subtitle">
+            Control whether new registrations require Gmail OTP verification
+        </p>
+
+        <div class="mantine-paper">
+            @if (loading()) {
+            <p style="text-align: center; color: #868e96; padding: 20px 0;">
+                Loading current configuration...
+            </p>
+            } @else {
+            <div style="
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 14px 16px;
+            border-radius: 8px;
+            margin-bottom: 18px;
+            border: 1px solid;
+          " [style.background]="emailVerificationEnabled() ? '#e7f5ff' : '#fff4e6'"
+                [style.border-color]="emailVerificationEnabled() ? '#a5d8ff' : '#ffd8a8'">
+                <div>
+                    <div style="font-size: 13px; color: #495057; font-weight: 600;">
+                        Email Verification Status
+                    </div>
+                    <div style="font-size: 15px; font-weight: 700; margin-top: 2px;"
+                        [style.color]="emailVerificationEnabled() ? '#1971c2' : '#d9480f'">
+                        {{
+                        emailVerificationEnabled()
+                        ? 'ENABLED (6-digit Gmail OTP required)'
+                        : 'DISABLED (Instant account creation)'
+                        }}
+                    </div>
+                </div>
+
+                <span style="
+              padding: 4px 10px;
+              border-radius: 999px;
+              font-size: 12px;
+              font-weight: 700;
+              color: #ffffff;
+            " [style.background]="emailVerificationEnabled() ? '#228be6' : '#fd7e14'">
+                    {{ emailVerificationEnabled() ? 'ON' : 'OFF' }}
+                </span>
+            </div>
+
+            <p style="font-size: 13.5px; color: #495057; line-height: 1.55; margin-bottom: 20px;">
+                @if (emailVerificationEnabled()) {
+                New users must verify ownership of their Gmail address using a 6-digit code (valid for 4 minutes) before
+                their account is created.
+                } @else {
+                New users bypass Gmail verification and are created and logged in immediately after submitting the
+                registration form.
+                }
+            </p>
+
+            <button type="button" class="mantine-btn full-width"
+                [style.background]="emailVerificationEnabled() ? '#fa5252' : '#2f9e44'" [disabled]="saving()"
+                (click)="toggleVerification()">
+                @if (saving()) {
+                Updating...
+                } @else if (emailVerificationEnabled()) {
+                Disable Email Verification
+                } @else {
+                Enable Email Verification
+                }
+            </button>
+
+            <div style="
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid #e9ecef;
+            text-align: center;
+          ">
+                <button type="button" class="dimmed-link" (click)="goToAuth()">
+                    ← Back to Login / Register
+                </button>
+            </div>
+            }
+        </div>
+    </div>
+</div>

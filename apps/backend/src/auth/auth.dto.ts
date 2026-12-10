@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
   IsDate,
   IsEmail,
   IsEnum,
@@ -130,4 +131,9 @@ export class ResendVerificationDto {
     typeof value === 'string' ? value.trim().toLowerCase() : value,
   )
   email: string;
+}
+
+export class UpdateVerificationSettingDto {
+  @IsBoolean()
+  enabled: boolean;
 }
