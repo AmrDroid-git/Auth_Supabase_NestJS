@@ -1,0 +1,426 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+}
+
+body {
+    background-color: #1e293b;
+    color: #1e293b;
+    min-height: 100vh;
+}
+
+/* Mantine Top-Center Notification Toast */
+.toast-wrapper {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2000;
+    width: 100%;
+    max-width: 440px;
+    padding: 0 16px;
+}
+
+.toast-card {
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.22);
+    border: 1px solid #e9ecef;
+}
+
+.toast-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.toast-icon.error {
+    border: 2px solid #fa5252;
+    color: #fa5252;
+}
+
+.toast-icon.success {
+    background: #40c057;
+    color: #ffffff;
+}
+
+.toast-body {
+    flex: 1;
+}
+
+.toast-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #212529;
+}
+
+.toast-msg {
+    font-size: 13px;
+    color: #868e96;
+    margin-top: 2px;
+    line-height: 1.4;
+}
+
+.toast-close {
+    background: none;
+    border: none;
+    color: #868e96;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 4px;
+}
+
+.toast-close:hover {
+    color: #212529;
+}
+
+/* Centered Auth Container */
+.auth-screen {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 16px;
+}
+
+.auth-container {
+    width: 100%;
+    max-width: 460px;
+    margin: 20px auto;
+}
+
+.auth-title {
+    text-align: center;
+    font-weight: 700;
+    font-size: 25px;
+    color: #141517;
+}
+
+.auth-subtitle {
+    text-align: center;
+    font-size: 15px;
+    color: #868e96;
+    margin-top: 5px;
+    margin-bottom: 20px;
+}
+
+.mantine-paper {
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 30px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.1);
+    position: relative;
+}
+
+@media (max-width: 480px) {
+    .mantine-paper {
+        padding: 20px;
+    }
+}
+
+/* OAuth Pill Buttons */
+.oauth-group {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 12px 0 16px;
+}
+
+.oauth-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 38px;
+    padding: 0 18px;
+    border: 1px solid #ced4da;
+    border-radius: 9999px;
+    background: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    color: #212529;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.oauth-pill:hover:not(:disabled) {
+    background: #f8f9fa;
+}
+
+.oauth-pill:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Divider */
+.mantine-divider {
+    display: flex;
+    align-items: center;
+    text-align: center;
+    margin: 16px 0;
+    color: #868e96;
+    font-size: 12px;
+}
+
+.mantine-divider::before,
+.mantine-divider::after {
+    content: '';
+    flex: 1;
+    border-bottom: 1px solid #dee2e6;
+}
+
+.mantine-divider span {
+    padding: 0 10px;
+}
+
+/* Form Fields */
+.form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.form-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+@media (max-width: 480px) {
+    .form-row-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.field-group {
+    display: flex;
+    flex-direction: column;
+}
+
+.field-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: #212529;
+    margin-bottom: 4px;
+}
+
+.field-label .req {
+    color: #fa5252;
+    margin-left: 2px;
+}
+
+.input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.mantine-input {
+    width: 100%;
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid #ced4da;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #212529;
+    background: #ffffff;
+    outline: none;
+    transition: border-color 0.15s ease;
+}
+
+.mantine-input::placeholder {
+    color: #adb5bd;
+}
+
+.mantine-input:focus {
+    border-color: #228be6;
+}
+
+.mantine-input.has-error {
+    border-color: #fa5252;
+}
+
+.mantine-input.with-icon {
+    padding-right: 36px;
+}
+
+.eye-btn {
+    position: absolute;
+    right: 8px;
+    background: none;
+    border: none;
+    color: #868e96;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 4px;
+}
+
+.eye-btn:hover {
+    background: #f1f3f5;
+    color: #212529;
+}
+
+.field-error {
+    font-size: 12px;
+    color: #fa5252;
+    margin-top: 4px;
+}
+
+/* Anchors & Buttons */
+.dimmed-link {
+    background: none;
+    border: none;
+    color: #868e96;
+    font-size: 12px;
+    cursor: pointer;
+    text-decoration: none;
+    padding: 0;
+}
+
+.dimmed-link:hover {
+    text-decoration: underline;
+}
+
+.forgot-link {
+    align-self: flex-end;
+}
+
+.terms-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: #868e96;
+    text-align: center;
+    margin-top: 4px;
+}
+
+.terms-text a {
+    color: #228be6;
+    text-decoration: none;
+}
+
+.terms-text a:hover {
+    text-decoration: underline;
+}
+
+.form-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 20px;
+    gap: 10px;
+}
+
+.mantine-btn {
+    height: 36px;
+    padding: 0 18px;
+    border-radius: 8px;
+    border: none;
+    background: #228be6;
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.mantine-btn:hover:not(:disabled) {
+    background: #1c7ed6;
+}
+
+.mantine-btn:disabled {
+    background: #868e96;
+    cursor: not-allowed;
+}
+
+.mantine-btn.full-width {
+    width: 100%;
+}
+
+.mantine-btn-outline {
+    height: 36px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: 1px solid #ced4da;
+    background: #ffffff;
+    color: #212529;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.mantine-btn-outline:hover {
+    background: #f8f9fa;
+}
+
+/* Modal */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1500;
+    padding: 16px;
+}
+
+.modal-card {
+    background: #ffffff;
+    width: 100%;
+    max-width: 380px;
+    border-radius: 8px;
+    padding: 20px 24px;
+    box-shadow: 0 15px 35px rgba(0, 0, 0, 0.25);
+}
+
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.modal-header h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #212529;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 18px;
+}
+
+/* Alert Box */
+.mantine-alert-red {
+    background: #fff5f5;
+    border: 1px solid #ffc9c9;
+    border-radius: 8px;
+    padding: 14px 16px;
+    color: #c92a2a;
+    font-size: 13px;
+    margin-bottom: 18px;
+}
+
+.mantine-alert-red strong {
+    display: block;
+    font-size: 14px;
+    margin-bottom: 4px;
+}

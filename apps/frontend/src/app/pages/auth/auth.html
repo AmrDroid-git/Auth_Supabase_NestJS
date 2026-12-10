@@ -1,0 +1,197 @@
+<div class="auth-screen">
+    <div class="auth-container">
+        <h1 class="auth-title">Happy To See You !</h1>
+        <p class="auth-subtitle">
+            {{ type() === 'register' ? 'Create your account to get started' : 'Sign in to your account' }}
+        </p>
+
+        <div class="mantine-paper">
+            @if (type() === 'login') {
+            <div class="oauth-group">
+                <button type="button" class="oauth-pill" [disabled]="loading()" (click)="loginWith('google')">
+                    <svg xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid" viewBox="0 0 256 262"
+                        width="14" height="14">
+                        <path fill="#4285F4"
+                            d="M255.878 133.451c0-10.734-.871-18.567-2.756-26.69H130.55v48.448h71.947c-1.45 12.04-9.283 30.172-26.69 42.356l-.244 1.622 38.755 30.023 2.685.268c24.659-22.774 38.875-56.282 38.875-96.027" />
+                        <path fill="#34A853"
+                            d="M130.55 261.1c35.248 0 64.839-11.605 86.453-31.622l-41.196-31.913c-11.024 7.688-25.82 13.055-45.257 13.055-34.523 0-63.824-22.773-74.269-54.25l-1.531.13-40.298 31.187-.527 1.465C35.393 231.798 79.49 261.1 130.55 261.1" />
+                        <path fill="#FBBC05"
+                            d="M56.281 156.37c-2.756-8.123-4.351-16.827-4.351-25.82 0-8.994 1.595-17.697 4.206-25.82l-.073-1.73L15.26 71.312l-1.335.635C5.077 89.644 0 109.517 0 130.55s5.077 40.905 13.925 58.602l42.356-32.782" />
+                        <path fill="#EB4335"
+                            d="M130.55 50.479c24.514 0 41.05 10.589 50.479 19.438l36.844-35.974C195.245 12.91 165.798 0 130.55 0 79.49 0 35.393 29.301 13.925 71.947l42.211 32.783c10.59-31.477 39.891-54.251 74.414-54.251" />
+                    </svg>
+                    <span>Google</span>
+                </button>
+
+                <button type="button" class="oauth-pill" [disabled]="loading()" (click)="loginWith('facebook')">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="#1877F2" viewBox="0 0 16 16">
+                        <path
+                            d="M16 8.049c0-4.446-3.582-8.05-8-8.05C3.58 0-.002 3.603-.002 8.05c0 4.017 2.926 7.347 6.75 7.951v-5.625h-2.03V8.05H6.75V6.275c0-2.017 1.195-3.131 3.022-3.131.876 0 1.791.157 1.791.157v1.98h-1.009c-.993 0-1.303.621-1.303 1.258v1.51h2.218l-.354 2.326H9.25V16c3.824-.604 6.75-3.934 6.75-7.951" />
+                    </svg>
+                    <span>Facebook</span>
+                </button>
+            </div>
+
+            <div class="mantine-divider"><span>Or continue with email</span></div>
+            }
+
+            <form (ngSubmit)="onSubmit()">
+                <div class="form-stack">
+                    @if (type() === 'register') {
+                    <div class="form-row-2">
+                        <div class="field-group">
+                            <label class="field-label">Name <span class="req">*</span></label>
+                            <input class="mantine-input" [class.has-error]="errors()['name']" type="text" name="name"
+                                [(ngModel)]="name" placeholder="e.g. John" />
+                            @if (errors()['name']) {
+                            <span class="field-error">{{ errors()['name'] }}</span>
+                            }
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Surname <span class="req">*</span></label>
+                            <input class="mantine-input" [class.has-error]="errors()['surname']" type="text"
+                                name="surname" [(ngModel)]="surname" placeholder="e.g. Doe" />
+                            @if (errors()['surname']) {
+                            <span class="field-error">{{ errors()['surname'] }}</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="form-row-2">
+                        <div class="field-group">
+                            <label class="field-label">Date of Birth <span class="req">*</span></label>
+                            <input class="mantine-input" [class.has-error]="errors()['dateOfBirth']" type="date"
+                                name="dateOfBirth" [max]="today" [(ngModel)]="dateOfBirth" />
+                            @if (errors()['dateOfBirth']) {
+                            <span class="field-error">{{ errors()['dateOfBirth'] }}</span>
+                            }
+                        </div>
+
+                        <div class="field-group">
+                            <label class="field-label">Phone Number <span class="req">*</span></label>
+                            <input class="mantine-input" [class.has-error]="errors()['phoneNo']" type="tel"
+                                name="phoneNo" [(ngModel)]="phoneNo" placeholder="e.g. +49 157 777 77 77" />
+                            @if (errors()['phoneNo']) {
+                            <span class="field-error">{{ errors()['phoneNo'] }}</span>
+                            }
+                        </div>
+                    </div>
+                    }
+
+                    <div class="field-group">
+                        <label class="field-label">Email <span class="req">*</span></label>
+                        <input class="mantine-input" [class.has-error]="errors()['email']" type="email" name="email"
+                            [(ngModel)]="email" placeholder="e.g. jhon.doe@gmail.com" />
+                        @if (errors()['email']) {
+                        <span class="field-error">{{ errors()['email'] }}</span>
+                        }
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label">Password <span class="req">*</span></label>
+                        <div class="input-wrapper">
+                            <input class="mantine-input with-icon" [class.has-error]="errors()['password']"
+                                [type]="showPassword() ? 'text' : 'password'" name="password" [(ngModel)]="password"
+                                placeholder="Your password" />
+                            <button type="button" class="eye-btn" (click)="showPassword.set(!showPassword())"
+                                aria-label="Toggle password visibility">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.8">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
+                            </button>
+                        </div>
+                        @if (errors()['password']) {
+                        <span class="field-error">{{ errors()['password'] }}</span>
+                        }
+                    </div>
+
+                    @if (type() === 'login') {
+                    <button type="button" class="dimmed-link forgot-link" (click)="openForgotModal()">
+                        Forgot password?
+                    </button>
+                    }
+
+                    @if (type() === 'register') {
+                    <div class="field-group">
+                        <label class="field-label">Confirm Password <span class="req">*</span></label>
+                        <div class="input-wrapper">
+                            <input class="mantine-input with-icon" [class.has-error]="errors()['confirmPassword']"
+                                [type]="showConfirmPassword() ? 'text' : 'password'" name="confirmPassword"
+                                [(ngModel)]="confirmPassword" placeholder="Confirm your password" />
+                            <button type="button" class="eye-btn"
+                                (click)="showConfirmPassword.set(!showConfirmPassword())"
+                                aria-label="Toggle confirm password visibility">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.8">
+                                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                                    <circle cx="12" cy="12" r="3" />
+                                </svg>
+                            </button>
+                        </div>
+                        @if (errors()['confirmPassword']) {
+                        <span class="field-error">{{ errors()['confirmPassword'] }}</span>
+                        }
+                    </div>
+
+                    <p class="terms-text">
+                        By signing up, you accept our
+                        <a href="/terms">Terms of Service</a> and
+                        <a href="/privacy">Privacy Policy</a>
+                    </p>
+                    }
+                </div>
+
+                <div class="form-footer">
+                    <button type="button" class="dimmed-link" (click)="toggleMode()">
+                        {{
+                        type() === 'register'
+                        ? 'Already have an account? Login'
+                        : "Don't have an account? Register"
+                        }}
+                    </button>
+
+                    <button type="submit" class="mantine-btn" [disabled]="loading()">
+                        {{ type() === 'register' ? 'Register' : 'Login' }}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Forgot Password Modal -->
+@if (forgotModalOpen()) {
+<div class="modal-backdrop" (click)="forgotModalOpen.set(false)">
+    <div class="modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+            <h3>Reset Password</h3>
+            <button type="button" class="toast-close" (click)="forgotModalOpen.set(false)">×</button>
+        </div>
+
+        <p style="font-size: 14px; color: #868e96; margin-bottom: 14px; line-height: 1.45;">
+            Enter your email address and we'll send you a link to reset your password.
+        </p>
+
+        <div class="field-group">
+            <label class="field-label">Email <span class="req">*</span></label>
+            <input class="mantine-input" [class.has-error]="forgotError()" type="email" [(ngModel)]="forgotEmail"
+                placeholder="Enter your email" />
+            @if (forgotError()) {
+            <span class="field-error">{{ forgotError() }}</span>
+            }
+        </div>
+
+        <div class="modal-actions">
+            <button type="button" class="mantine-btn-outline" (click)="forgotModalOpen.set(false)">
+                Cancel
+            </button>
+            <button type="button" class="mantine-btn" [disabled]="forgotLoading()" (click)="handleForgotPassword()">
+                {{ forgotLoading() ? 'Sending...' : 'Send Reset Link' }}
+            </button>
+        </div>
+    </div>
+</div>
+}

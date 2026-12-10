@@ -1,0 +1,174 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { firstValueFrom } from 'rxjs';
+import { environment } from '../../../environments/environment';
+import { hashPassword } from '../helpers/auth-validation';
+
+export const TOKEN_KEY = 'auth_token';
+export const USER_KEY = 'user_data';
+
+export interface AuthResponse {
+  accessToken: string;
+  expiresIn?: number;
+  user: Record<string, any>;
+}
+
+export interface AppNotification {
+  type: 'success' | 'error';
+  title: string;
+  message: string;
+}
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private http = inject(HttpClient);
+  private router = inject(Router);
+  private supabase: SupabaseClient;
+
+  currentUser = signal<Record<string, any> | null>(this.loadStoredUser());
+  notification = signal<AppNotification | null>(null);
+
+  constructor() {
+    this.supabase = createClient(environment.supabaseUrl, environment.supabaseAnonKey);
+  }
+
+  private loadStoredUser(): Record<string, any> | null {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }
+
+  getToken(): string | null {
+    return localStorage.getItem(TOKEN_KEY);
+  }
+
+  isAuthenticated(): boolean {
+    return !!this.getToken();
+  }
+
+  showNotification(type: 'success' | 'error', title: string, message: string): void {
+    this.notification.set({ type, title, message });
+    setTimeout(() => {
+      if (this.notification()?.message === message) {
+        this.notification.set(null);
+      }
+    }, 5000);
+  }
+
+  clearNotification(): void {
+    this.notification.set(null);
+  }
+
+  private saveSession(res: AuthResponse): void {
+    localStorage.setItem(TOKEN_KEY, res.accessToken);
+    localStorage.setItem(USER_KEY, JSON.stringify(res.user));
+    this.currentUser.set(res.user);
+  }
+
+  clearSession(): void {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    this.currentUser.set(null);
+  }
+
+  async login(payload: { email: string; password: string }): Promise<AuthResponse> {
+    const secureData = {
+      email: payload.email,
+      password: hashPassword(payload.password),
+    };
+    const res = await firstValueFrom(
+      this.http.post<AuthResponse>(`${environment.apiUrl}/auth/login`, secureData),
+    );
+    this.saveSession(res);
+    return res;
+  }
+
+  async register(payload: {
+    name: string;
+    surname: string;
+    dateOfBirth: string;
+    email: string;
+    password: string;
+    phoneNo: string;
+  }): Promise<AuthResponse> {
+    const secureData = {
+      ...payload,
+      password: hashPassword(payload.password),
+    };
+    const res = await firstValueFrom(
+      this.http.post<AuthResponse>(`${environment.apiUrl}/auth/register`, secureData),
+    );
+    this.saveSession(res);
+    return res;
+  }
+
+  async forgotPassword(email: string): Promise<{ message: string }> {
+    return firstValueFrom(
+      this.http.post<{ message: string }>(`${environment.apiUrl}/auth/forgot-password`, { email }),
+    );
+  }
+
+  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
+    return firstValueFrom(
+      this.http.post<{ message: string }>(`${environment.apiUrl}/auth/reset-password`, {
+        token,
+        newPassword: hashPassword(newPassword),
+      }),
+    );
+  }
+
+  async testDashboard(): Promise<string> {
+    return firstValueFrom(
+      this.http.get(`${environment.apiUrl}/users/test`, { responseType: 'text' }),
+    );
+  }
+
+  async signInWithProvider(provider: 'google' | 'facebook' | 'github' | 'linkedin'): Promise<void> {
+    const { error } = await this.supabase.auth.signInWithOAuth({
+      provider,
+      options: {
+        redirectTo: `${window.location.origin}/o-auth`,
+      },
+    });
+    if (error) throw error;
+  }
+
+  async completeOAuthLogin(): Promise<string> {
+    const {
+      data: { session },
+      error,
+    } = await this.supabase.auth.getSession();
+
+    if (error || !session) {
+      throw new Error('OAuth session not found');
+    }
+
+    const { access_token, user } = session;
+    const provider = (user.app_metadata?.['provider'] || 'GOOGLE').toUpperCase();
+    const profile = {
+      email: user.email,
+      fullName: user.user_metadata?.['name'] || user.user_metadata?.['full_name'] || '',
+      provider,
+      token: access_token,
+    };
+
+    const res = await firstValueFrom(
+      this.http.post<AuthResponse>(`${environment.apiUrl}/auth/oauth-login`, profile),
+    );
+    this.saveSession(res);
+    return provider;
+  }
+
+  extractErrorMessage(err: any, fallback = 'Authentication failed'): string {
+    const msg =
+      err?.error?.error?.message?.message || err?.error?.message || err?.message || fallback;
+    return Array.isArray(msg) ? msg[0] : msg;
+  }
+
+  async logout(): Promise<void> {
+    await this.supabase.auth.signOut();
+    this.clearSession();
+    this.router.navigate(['/']);
+  }
+}

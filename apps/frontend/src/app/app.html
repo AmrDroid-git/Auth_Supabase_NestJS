@@ -1,0 +1,16 @@
+@if (auth.notification(); as notif) {
+<div class="toast-wrapper">
+  <div class="toast-card">
+    <div class="toast-icon" [class]="notif.type">
+      {{ notif.type === 'success' ? '✓' : '!' }}
+    </div>
+    <div class="toast-body">
+      <div class="toast-title">{{ notif.title }}</div>
+      <div class="toast-msg">{{ notif.message }}</div>
+    </div>
+    <button class="toast-close" (click)="auth.clearNotification()">×</button>
+  </div>
+</div>
+}
+
+<router-outlet />
