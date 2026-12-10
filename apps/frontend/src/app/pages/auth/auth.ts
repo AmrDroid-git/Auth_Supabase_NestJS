@@ -119,7 +119,8 @@ export class AuthPageComponent implements OnInit {
   }
 
   async handleForgotPassword(): Promise<void> {
-    if (!/^\S+@\S+$/.test(this.forgotEmail)) {
+    const cleanedEmail = this.forgotEmail.trim().toLowerCase();
+    if (!/^\S+@\S+$/.test(cleanedEmail)) {
       this.forgotError.set('Invalid email');
       return;
     }
@@ -127,15 +128,20 @@ export class AuthPageComponent implements OnInit {
     this.forgotLoading.set(true);
 
     try {
-      await this.auth.forgotPassword(this.forgotEmail.trim().toLowerCase());
-      this.auth.showNotification('success', 'Success', 'Password reset link sent to your email!');
+      await this.auth.forgotPassword(cleanedEmail);
+      this.auth.showNotification(
+        'success',
+        'Reset Code Sent',
+        'Check your Gmail (and Spam folder) for your 6-digit reset code.',
+      );
       this.forgotModalOpen.set(false);
       this.forgotEmail = '';
+      this.router.navigate(['/reset-password']);
     } catch (err) {
       this.auth.showNotification(
         'error',
         'Error',
-        this.auth.extractErrorMessage(err, 'Failed to send reset email'),
+        this.auth.extractErrorMessage(err, 'Failed to send reset code'),
       );
     } finally {
       this.forgotLoading.set(false);

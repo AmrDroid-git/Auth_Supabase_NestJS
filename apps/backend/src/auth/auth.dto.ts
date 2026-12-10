@@ -89,20 +89,27 @@ export class ForgotPasswordDto {
 }
 
 export class ResetPasswordDto {
+  @IsEmail()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  email: string;
+
   @IsString()
-  token: string;
+  @MinLength(6)
+  code: string;
+
   @IsString()
   @MinLength(8)
   newPassword: string;
 }
 
-export class ResetPasswordTokenDto {
-  @IsString()
-  token: string;
-  @IsString()
+export class ResendResetCodeDto {
+  @IsEmail()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
   email: string;
-  @IsDate()
-  expiresAt: Date;
 }
 
 export class VerifyEmailDto {

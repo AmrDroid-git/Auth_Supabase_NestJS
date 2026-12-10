@@ -9,6 +9,7 @@ import { hashPassword } from '../helpers/auth-validation';
 export const TOKEN_KEY = 'auth_token';
 export const USER_KEY = 'user_data';
 export const PENDING_VERIFY_KEY = 'pending_verification';
+export const PENDING_RESET_KEY = 'pending_password_reset';
 
 export interface AuthResponse {
   accessToken: string;
@@ -93,6 +94,19 @@ export class AuthService {
     sessionStorage.removeItem(PENDING_VERIFY_KEY);
   }
 
+  setPendingReset(state: PendingVerificationState): void {
+    sessionStorage.setItem(PENDING_RESET_KEY, JSON.stringify(state));
+  }
+
+  getPendingReset(): PendingVerificationState | null {
+    const raw = sessionStorage.getItem(PENDING_RESET_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }
+
+  clearPendingReset(): void {
+    sessionStorage.removeItem(PENDING_RESET_KEY);
+  }
+
   async login(payload: { email: string; password: string }): Promise<AuthResponse> {
     const secureData = {
       email: payload.email,
@@ -146,19 +160,40 @@ export class AuthService {
     return res;
   }
 
-  async forgotPassword(email: string): Promise<{ message: string }> {
-    return firstValueFrom(
-      this.http.post<{ message: string }>(`${environment.apiUrl}/auth/forgot-password`, { email }),
+  async forgotPassword(email: string): Promise<PendingVerificationState> {
+    const res = await firstValueFrom(
+      this.http.post<PendingVerificationState>(`${environment.apiUrl}/auth/forgot-password`, {
+        email,
+      }),
     );
+    this.setPendingReset(res);
+    return res;
   }
 
-  async resetPassword(token: string, newPassword: string): Promise<{ message: string }> {
-    return firstValueFrom(
+  async resendResetCode(email: string): Promise<PendingVerificationState> {
+    const res = await firstValueFrom(
+      this.http.post<PendingVerificationState>(`${environment.apiUrl}/auth/resend-reset-code`, {
+        email,
+      }),
+    );
+    this.setPendingReset(res);
+    return res;
+  }
+
+  async resetPassword(
+    email: string,
+    code: string,
+    newPassword: string,
+  ): Promise<{ message: string }> {
+    const res = await firstValueFrom(
       this.http.post<{ message: string }>(`${environment.apiUrl}/auth/reset-password`, {
-        token,
+        email,
+        code,
         newPassword: hashPassword(newPassword),
       }),
     );
+    this.clearPendingReset();
+    return res;
   }
 
   async testDashboard(): Promise<string> {

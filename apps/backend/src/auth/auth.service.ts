@@ -10,7 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import { MailerService } from '@nestjs-modules/mailer';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import * as bcrypt from 'bcrypt';
-import { createHash, randomBytes, randomInt } from 'crypto';
+import { createHash, randomInt } from 'crypto';
 
 import { Provider } from '../../generated/prisma';
 import { PrismaService } from '@prisma/prisma.service';
@@ -23,6 +23,7 @@ import {
   UserDto,
   ForgotPasswordDto,
   ResetPasswordDto,
+  ResendResetCodeDto,
   VerifyEmailDto,
   ResendVerificationDto,
 } from '@auth/auth.dto';
@@ -64,9 +65,13 @@ export class AuthService {
     };
   }
 
-  private hashVerificationCode(email: string, code: string): string {
+  private hashCode(
+    purpose: 'verify' | 'reset',
+    email: string,
+    code: string,
+  ): string {
     return createHash('sha256')
-      .update(`${email.trim().toLowerCase()}:${code.trim()}`)
+      .update(`${purpose}:${email.trim().toLowerCase()}:${code.trim()}`)
       .digest('hex');
   }
 
@@ -115,7 +120,7 @@ export class AuthService {
 
     const hashedPassword = await bcrypt.hash(dto.password, 10);
     const code = this.generateSixDigitCode();
-    const codeHash = this.hashVerificationCode(dto.email, code);
+    const codeHash = this.hashCode('verify', dto.email, code);
     const expiresAt = new Date(Date.now() + CODE_EXPIRY_MS);
     const parsedDob = parseDate(dto.dateOfBirth);
 
@@ -181,7 +186,7 @@ export class AuthService {
       );
     }
 
-    const incomingHash = this.hashVerificationCode(dto.email, dto.code);
+    const incomingHash = this.hashCode('verify', dto.email, dto.code);
     if (incomingHash !== pending.codeHash) {
       await this.prisma.pendingVerification.update({
         where: { id: pending.id },
@@ -257,7 +262,7 @@ export class AuthService {
     }
 
     const code = this.generateSixDigitCode();
-    const codeHash = this.hashVerificationCode(pending.email, code);
+    const codeHash = this.hashCode('verify', pending.email, code);
     const expiresAt = new Date(Date.now() + CODE_EXPIRY_MS);
 
     const updated = await this.prisma.pendingVerification.update({
@@ -292,45 +297,11 @@ export class AuthService {
         <meta charset="utf-8">
         <title>Verify Your Email</title>
         <style>
-          body {
-            font-family: Arial, sans-serif;
-            line-height: 1.6;
-            color: #1e293b;
-            max-width: 560px;
-            margin: 0 auto;
-            padding: 20px;
-          }
-          .header {
-            background-color: #1e293b;
-            color: #ffffff;
-            padding: 20px;
-            text-align: center;
-            border-radius: 8px 8px 0 0;
-          }
-          .content {
-            background-color: #f8fafc;
-            padding: 24px;
-            border: 1px solid #e2e8f0;
-            border-radius: 0 0 8px 8px;
-          }
-          .code-box {
-            background-color: #ffffff;
-            border: 2px dashed #228be6;
-            border-radius: 8px;
-            padding: 16px;
-            text-align: center;
-            font-size: 32px;
-            font-weight: 700;
-            letter-spacing: 8px;
-            color: #228be6;
-            margin: 20px 0;
-          }
-          .footer {
-            margin-top: 16px;
-            font-size: 12px;
-            color: #64748b;
-            text-align: center;
-          }
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 560px; margin: 0 auto; padding: 20px; }
+          .header { background-color: #1e293b; color: #ffffff; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background-color: #f8fafc; padding: 24px; border: 1px solid #e2e8f0; border-radius: 0 0 8px 8px; }
+          .code-box { background-color: #ffffff; border: 2px dashed #228be6; border-radius: 8px; padding: 16px; text-align: center; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #228be6; margin: 20px 0; }
+          .footer { margin-top: 16px; font-size: 12px; color: #64748b; text-align: center; }
         </style>
       </head>
       <body>
@@ -443,44 +414,158 @@ export class AuthService {
   }
 
   async forgotPassword(dto: ForgotPasswordDto) {
-    this.logger.info({ email: dto.email }, 'Forgot password attempt');
+    this.logger.info({ email: dto.email }, 'Forgot password OTP request');
+
+    const oauthUser = await this.prisma.oAuthUser.findUnique({
+      where: { email: dto.email },
+    });
+    if (oauthUser) {
+      throw new BadRequestException(
+        `This email is linked to ${oauthUser.provider} sign-in. Password reset is only available for standard email accounts.`,
+      );
+    }
 
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
-
     if (!user) {
-      throw new UnauthorizedException('User not found');
+      throw new UnauthorizedException('No account found with this email');
     }
 
-    await this.sendResetPasswordLink(user.id, dto.email);
+    const code = this.generateSixDigitCode();
+    const codeHash = this.hashCode('reset', user.email, code);
+    const expiresAt = new Date(Date.now() + CODE_EXPIRY_MS);
 
-    return { message: 'Password reset link sent to your email' };
+    await this.prisma.passwordResetToken.upsert({
+      where: { email: user.email },
+      create: {
+        email: user.email,
+        codeHash,
+        expiresAt,
+        resendCount: 0,
+        attempts: 0,
+      },
+      update: {
+        codeHash,
+        expiresAt,
+        resendCount: 0,
+        attempts: 0,
+      },
+    });
+
+    await this.sendPasswordResetCodeEmail(user.email, user.name, code);
+
+    return {
+      message: 'Password reset code sent to your email',
+      email: user.email,
+      expiresAt: expiresAt.toISOString(),
+      resendsRemaining: MAX_RESENDS,
+    };
+  }
+
+  async resendResetCode(dto: ResendResetCodeDto) {
+    this.logger.info(
+      { email: dto.email },
+      'Resend password reset code attempt',
+    );
+
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
+    if (!user) {
+      throw new BadRequestException('No account found with this email');
+    }
+
+    const pendingReset = await this.prisma.passwordResetToken.findUnique({
+      where: { email: dto.email },
+    });
+    if (!pendingReset) {
+      throw new BadRequestException(
+        'No pending password reset found. Please request a new code.',
+      );
+    }
+
+    if (pendingReset.resendCount >= MAX_RESENDS) {
+      throw new BadRequestException(
+        'Maximum resend limit (3) reached. Please start over from login.',
+      );
+    }
+
+    const elapsedMs = Date.now() - pendingReset.updatedAt.getTime();
+    if (elapsedMs < 10_000) {
+      throw new BadRequestException(
+        'Please wait a few seconds before requesting another code.',
+      );
+    }
+
+    const code = this.generateSixDigitCode();
+    const codeHash = this.hashCode('reset', user.email, code);
+    const expiresAt = new Date(Date.now() + CODE_EXPIRY_MS);
+
+    const updated = await this.prisma.passwordResetToken.update({
+      where: { id: pendingReset.id },
+      data: {
+        codeHash,
+        expiresAt,
+        resendCount: { increment: 1 },
+        attempts: 0,
+      },
+    });
+
+    await this.sendPasswordResetCodeEmail(user.email, user.name, code);
+
+    return {
+      message: 'A new password reset code has been sent to your email',
+      email: user.email,
+      expiresAt: expiresAt.toISOString(),
+      resendsRemaining: MAX_RESENDS - updated.resendCount,
+    };
   }
 
   async resetPassword(dto: ResetPasswordDto) {
-    this.logger.info('Password reset attempt');
+    this.logger.info(
+      { email: dto.email },
+      'Password reset verification attempt',
+    );
 
-    const resetToken = await this.prisma.passwordResetToken.findUnique({
-      where: { token: dto.token },
+    const pendingReset = await this.prisma.passwordResetToken.findUnique({
+      where: { email: dto.email },
     });
-
-    if (!resetToken) {
-      throw new BadRequestException('Invalid or expired reset token');
+    if (!pendingReset) {
+      throw new BadRequestException(
+        'No pending password reset found. Please request a new code.',
+      );
     }
 
-    if (resetToken.used) {
-      throw new BadRequestException('Reset token has already been used');
+    if (pendingReset.expiresAt < new Date()) {
+      throw new BadRequestException(
+        'Reset code has expired. Please request a new code.',
+      );
     }
 
-    if (resetToken.expiresAt < new Date()) {
-      throw new BadRequestException('Reset token has expired');
+    if (pendingReset.attempts >= MAX_ATTEMPTS) {
+      throw new BadRequestException(
+        'Too many invalid attempts. Please request a new reset code.',
+      );
+    }
+
+    const incomingHash = this.hashCode('reset', dto.email, dto.code);
+    if (incomingHash !== pendingReset.codeHash) {
+      await this.prisma.passwordResetToken.update({
+        where: { id: pendingReset.id },
+        data: { attempts: { increment: 1 } },
+      });
+      const remaining = MAX_ATTEMPTS - (pendingReset.attempts + 1);
+      throw new BadRequestException(
+        remaining > 0
+          ? `Invalid reset code. ${remaining} attempt(s) remaining.`
+          : 'Too many invalid attempts. Please request a new reset code.',
+      );
     }
 
     const user = await this.prisma.user.findUnique({
-      where: { email: resetToken.email },
+      where: { email: dto.email },
     });
-
     if (!user) {
       throw new BadRequestException('User not found');
     }
@@ -492,99 +577,59 @@ export class AuthService {
         where: { id: user.id },
         data: { password: hashedPassword },
       }),
-      this.prisma.passwordResetToken.update({
-        where: { id: resetToken.id },
-        data: { used: true },
+      this.prisma.passwordResetToken.delete({
+        where: { id: pendingReset.id },
       }),
     ]);
 
+    this.logger.info({ email: user.email }, 'Password reset successful');
     return { message: 'Password reset successful' };
   }
 
-  private async sendResetPasswordLink(userId: string, email: string) {
-    const token = randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 3600000);
-
-    await this.prisma.passwordResetToken.create({
-      data: {
-        email,
-        token,
-        expiresAt,
-      },
-    });
-
-    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:4200'}/reset-password?token=${token}`;
-
+  private async sendPasswordResetCodeEmail(
+    email: string,
+    name: string,
+    code: string,
+  ) {
     const htmlContent = `
       <!DOCTYPE html>
       <html>
       <head>
-          <meta charset="utf-8">
-          <title>Password Reset</title>
-          <style>
-              body {
-                  font-family: Arial, sans-serif;
-                  line-height: 1.6;
-                  color: #333;
-                  max-width: 600px;
-                  margin: 0 auto;
-                  padding: 20px;
-              }
-              .header {
-                  background-color: #4CAF50;
-                  color: white;
-                  padding: 20px;
-                  text-align: center;
-                  border-radius: 5px 5px 0 0;
-              }
-              .content {
-                  background-color: #f9f9f9;
-                  padding: 20px;
-                  border-radius: 0 0 5px 5px;
-              }
-              .button {
-                  display: inline-block;
-                  background-color: #4CAF50;
-                  color: white;
-                  padding: 12px 24px;
-                  text-decoration: none;
-                  border-radius: 4px;
-                  margin: 20px 0;
-              }
-              .footer {
-                  margin-top: 20px;
-                  font-size: 12px;
-                  color: #666;
-                  text-align: center;
-              }
-          </style>
+        <meta charset="utf-8">
+        <title>Reset Your Password</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #1e293b; max-width: 560px; margin: 0 auto; padding: 20px; }
+          .header { background-color: #1e293b; color: #ffffff; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background-color: #f8fafc; padding: 24px; border: 1px solid #e2e8f0; border-radius: 0 0 8px 8px; }
+          .code-box { background-color: #ffffff; border: 2px dashed #228be6; border-radius: 8px; padding: 16px; text-align: center; font-size: 32px; font-weight: 700; letter-spacing: 8px; color: #228be6; margin: 20px 0; }
+          .footer { margin-top: 16px; font-size: 12px; color: #64748b; text-align: center; }
+        </style>
       </head>
       <body>
-          <div class="header">
-              <h1>Password Reset Request</h1>
-          </div>
-          <div class="content">
-              <p>Hello,</p>
-              <p>You have requested to reset your password. Click the button below to reset your password:</p>
-              <a href="${resetUrl}" class="button">Reset Password</a>
-              <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
-              <p>${resetUrl}</p>
-              <p><strong>This link will expire in 1 hour for security reasons.</strong></p>
-              <p>If you didn't request this password reset, please ignore this email. Your password will remain unchanged.</p>
-              <p>Best regards,<br>Your Application Team</p>
-          </div>
-          <div class="footer">
-              <p>This is an automated email. Please do not reply to this message.</p>
-          </div>
+        <div class="header">
+          <h2 style="margin: 0;">Password Reset Verification</h2>
+        </div>
+        <div class="content">
+          <p>Hello ${name || 'there'},</p>
+          <p>We received a request to reset your password. Enter the verification code below to choose a new password:</p>
+          <div class="code-box">${code}</div>
+          <p><strong>This code will expire in 4 minutes.</strong></p>
+          <p>If you did not request a password reset, you can safely ignore this email. Never share this code with anyone.</p>
+        </div>
+        <div class="footer">
+          <p>This is an automated message. Please do not reply.</p>
+        </div>
       </body>
       </html>
     `;
 
     await this.mailerService.sendMail({
       to: email,
-      subject: 'Password Reset Request',
+      subject: 'Your Password Reset Code',
       html: htmlContent,
     });
+
+    this.logger.info({ email }, 'Password reset code email sent');
   }
 
   private generateToken(userId: string, email: string) {

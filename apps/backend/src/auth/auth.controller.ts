@@ -6,6 +6,7 @@ import {
   OAuthLoginDto,
   ForgotPasswordDto,
   ResetPasswordDto,
+  ResendResetCodeDto,
   VerifyEmailDto,
   ResendVerificationDto,
 } from '@auth/auth.dto';
@@ -49,6 +50,12 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async forgotPassword(@Body() forgotPasswordDto: ForgotPasswordDto) {
     return this.authService.forgotPassword(forgotPasswordDto);
+  }
+
+  @Post('resend-reset-code')
+  @HttpCode(HttpStatus.OK)
+  async resendResetCode(@Body() resendResetCodeDto: ResendResetCodeDto) {
+    return this.authService.resendResetCode(resendResetCodeDto);
   }
 
   @Post('reset-password')

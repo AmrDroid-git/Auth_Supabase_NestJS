@@ -172,7 +172,7 @@
         </div>
 
         <p style="font-size: 14px; color: #868e96; margin-bottom: 14px; line-height: 1.45;">
-            Enter your email address and we'll send you a link to reset your password.
+            Enter your account email address and we'll send you a 6-digit verification code to reset your password.
         </p>
 
         <div class="field-group">
@@ -189,7 +189,7 @@
                 Cancel
             </button>
             <button type="button" class="mantine-btn" [disabled]="forgotLoading()" (click)="handleForgotPassword()">
-                {{ forgotLoading() ? 'Sending...' : 'Send Reset Link' }}
+                {{ forgotLoading() ? 'Sending...' : 'Send Reset Code' }}
             </button>
         </div>
     </div>
