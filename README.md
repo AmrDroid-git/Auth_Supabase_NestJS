@@ -250,4 +250,4 @@ Auth_Supabase/
 
 ## 🪪 License
 
-MIT
+Amr Slama
