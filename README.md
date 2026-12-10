@@ -4,7 +4,7 @@
 
 # OAuth 2.0 + Email OTP Auth Starter Package (Angular + NestJS + Supabase)
 
-A full-stack authentication monorepo built with **Angular**, **NestJS**, **Prisma**, and **Supabase**. Features email/password authentication with 6-digit Gmail OTP verification, OTP-based password resets, OAuth 2.0 (Google & Facebook), Cloudflare Turnstile anti-bot protection, and a live `/auth-settings` control panel.
+A full-stack authentication monorepo built with **Angular**, **NestJS**, **Prisma**, and **Supabase**. Features email/password authentication with 6-digit Gmail OTP verification, OTP-based password resets, OAuth 2.0 (Google & Facebook), Cloudflare Turnstile anti-bot protection, backend rate-limiting, and a live `/auth-settings` control panel.
 
 ---
 
@@ -19,12 +19,9 @@ A full-stack authentication monorepo built with **Angular**, **NestJS**, **Prism
   - NestJS 11
   - Prisma ORM (PostgreSQL)
   - `@nestjs-modules/mailer` + Nodemailer (Gmail SMTP)
+  - `@nestjs/throttler` (IP-based rate-limiting & brute-force defense)
   - `@supabase/supabase-js` (OAuth token verification)
   - `bcrypt` & Node `crypto`
-- **Security:**
-  - Cloudflare Turnstile CAPTCHA
-  - SHA-256 + bcrypt layered password hashing
-  - Parameterized Prisma queries (SQL injection safe)
 - **Package Manager:** pnpm (Monorepo Workspaces)
 
 ---
@@ -34,14 +31,30 @@ A full-stack authentication monorepo built with **Angular**, **NestJS**, **Prism
 - **🔐 Authentication & OAuth 2.0:**
   - Email/password registration and login with JWT Bearer tokens
   - OAuth sign-in with **Google** and **Facebook** via Supabase
-  - Protected routes via Angular `authGuard` and automatic token attachment via `authInterceptor`
+  - Protected routes via Angular `authGuard` and automatic token attachment/expiration cleanup via `authInterceptor`
 - **📧 6-Digit Email OTP Flows (Gmail SMTP):**
   - **Registration Verification:** Sends a cryptographic 6-digit code to verify email ownership before creating the `User` record
-  - **Password Reset (Standard Accounts Only):** Sends a 6-digit reset code to `User` table accounts (blocks OAuth-only accounts with a helpful prompt)
-  - **Built-in Brute-Force Protection:** 4-minute expiration timer, maximum 3 resends (with cooldown), and maximum 5 verification attempts per code
-- **🛡️ Anti-Bot & Dynamic Admin Controls (`/auth-settings`):**
-  - **Cloudflare Turnstile CAPTCHA** integrated on Login, Register, and Forgot Password
-  - **Live Feature Toggles (`/auth-settings`):** Enable or disable **Gmail OTP Verification** and **Cloudflare Turnstile CAPTCHA** at runtime, persisted in PostgreSQL (`SystemSetting` table)
+  - **Password Reset (Standard Accounts Only):** Sends a 6-digit reset code to `User` table accounts (blocks OAuth-only accounts with a clear prompt)
+- **🎛️ Dynamic Auth Controls (`/auth-settings`):**
+  - Live runtime toggles to enable or disable **Gmail OTP Verification** and **Cloudflare Turnstile CAPTCHA**, persisted in PostgreSQL (`SystemSetting` table)
+
+---
+
+## 🛡️ Security Architecture
+
+- **Backend Rate-Limiting (`@nestjs/throttler`):**
+  - Global IP-based throttling (`30 requests/minute`) with strict per-route limits (`3–5 attempts/minute`) on `/auth/login`, `/auth/register`, `/auth/forgot-password`, and OTP verification endpoints—returning `429 Too Many Requests` before database or `bcrypt` operations execute, even if an attacker bypasses the frontend.
+- **Anti-Bot Verification (Cloudflare Turnstile):**
+  - Interactive CAPTCHA challenge on Login, Register, and Forgot Password verified server-side against Cloudflare's `siteverify` API. Tokens automatically reset on failed attempts or mode switches to prevent replay.
+- **Layered Password Hashing:**
+  - Passwords are pre-hashed client-side with **SHA-256** (`js-sha256`) and salted/hashed server-side with **bcrypt** (10 salt rounds) before storage.
+- **OTP Brute-Force & Replay Defense:**
+  - 6-digit codes generated with `crypto.randomInt` and stored exclusively as purpose-scoped SHA-256 hashes (`verify:email:code` / `reset:email:code`).
+  - Enforces a strict **4-minute expiration**, **maximum 5 verification attempts** per code, and **maximum 3 resends** with cooldown timers.
+- **SQL Injection & Input Validation Protection:**
+  - All database operations use Prisma's parameterized queries (prepared statements), backed by NestJS `ValidationPipe` and `class-validator` DTO sanitization.
+- **Account Isolation & JWT Protection:**
+  - Strictly isolates standard email/password accounts (`User`) from OAuth accounts (`OAuthUser`) to prevent account takeover across providers.
 
 ---
 
@@ -170,7 +183,7 @@ pnpm --filter frontend start
 
 | Route             | Description                                                         |
 | :---------------- | :------------------------------------------------------------------ |
-| `/`               | Login, Register, OAuth buttons, and Forgot Password modal           |
+| `/`               | Login, Register, Turnstile CAPTCHA, OAuth, and Forgot Password      |
 | `/verify-email`   | 6-digit registration OTP verification with 4-minute timer & resend  |
 | `/reset-password` | 6-digit password reset OTP verification & new password form         |
 | `/auth-settings`  | Live ON/OFF toggles for Gmail OTP verification & Cloudflare CAPTCHA |
@@ -186,7 +199,7 @@ pnpm --filter frontend start
 | `POST`  | `/auth/register`             | Register user (sends 6-digit OTP if enabled, or creates account immediately) |
 | `POST`  | `/auth/verify-email`         | Verify 6-digit registration code and issue JWT                               |
 | `POST`  | `/auth/resend-verification`  | Resend registration OTP (up to 3 times)                                      |
-| `POST`  | `/auth/login`                | Authenticate email/password user and issue JWT                               |
+| `POST`  | `/auth/login`                | Authenticate email/password user and issue JWT (rate-limited)                |
 | `POST`  | `/auth/oauth-login`          | Verify Supabase OAuth session and issue JWT                                  |
 | `POST`  | `/auth/forgot-password`      | Send 6-digit password reset code to standard `User` email                    |
 | `POST`  | `/auth/resend-reset-code`    | Resend password reset OTP (up to 3 times)                                    |
@@ -199,18 +212,19 @@ pnpm --filter frontend start
 ```
 Auth_Supabase/
   apps/
-    backend/                        # NestJS API + Prisma + Mailer
+    backend/                        # NestJS API + Prisma + Mailer + Throttler
       prisma/
         schema.prisma               # Database models & enums
       src/
         auth/
-          auth.controller.ts        # Auth & settings REST endpoints
+          auth.controller.ts        # Rate-limited auth & settings REST endpoints
           auth.dto.ts               # Validated request/response DTOs
           auth.module.ts            # JWT & MailerModule SMTP config
           auth.service.ts           # OTP, CAPTCHA, OAuth & auth business logic
           jwt.strategy.ts           # Passport JWT strategy
         prisma/                     # Prisma service & module
         users/                      # Protected user endpoints
+        app.module.ts               # Global ThrottlerModule & root module wiring
     frontend/                       # Standalone Angular application
       src/
         app/
