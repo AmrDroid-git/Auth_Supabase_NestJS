@@ -1,5 +1,6 @@
-pnpm --filter ./apps/backend run start:dev
-pnpm --filter frontend start
+## pnpm --filter ./apps/backend run start:dev
+
+## pnpm --filter frontend start
 
 # OAuth 2.0 + Email SignUp with Supabase Starter Package
 
