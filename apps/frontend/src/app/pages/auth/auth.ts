@@ -73,8 +73,12 @@ export class AuthPageComponent implements OnInit {
           password: this.password,
           phoneNo: this.phoneNo,
         });
-        this.auth.showNotification('success', 'Success', 'Registration successful!');
-        this.router.navigate(['/user-dashboard']);
+        this.auth.showNotification(
+          'success',
+          'Code Sent',
+          'Please check your Gmail (and Spam folder) for your 6-digit code.',
+        );
+        this.router.navigate(['/verify-email']);
       } else {
         await this.auth.login({
           email: this.email,

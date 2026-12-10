@@ -1,0 +1,91 @@
+<div class="auth-screen">
+    <div class="auth-container">
+        <h1 class="auth-title">Check Your Gmail</h1>
+        <p class="auth-subtitle">
+            We sent a 6-digit verification code to<br />
+            <strong style="color: #141517;">{{ email() }}</strong>
+        </p>
+
+        <div class="mantine-paper">
+            <div style="
+          background: #fff9db;
+          border: 1px solid #ffe066;
+          border-radius: 8px;
+          padding: 12px 14px;
+          font-size: 13px;
+          color: #664d03;
+          margin-bottom: 18px;
+          line-height: 1.45;
+        ">
+                <strong>Can't find the email?</strong> Please check your
+                <strong>Spam</strong> or <strong>Junk</strong> folder—automated verification codes occasionally land
+                there.
+            </div>
+
+            <div style="
+          display: flex;
+          justify-content: space-between;
+          align-items: center;
+          background: #f8f9fa;
+          border: 1px solid #e9ecef;
+          border-radius: 8px;
+          padding: 10px 14px;
+          margin-bottom: 18px;
+          font-size: 13px;
+        ">
+                <span style="color: #495057;">Code expires in:</span>
+                <strong [style.color]="secondsLeft() <= 30 ? '#fa5252' : '#228be6'"
+                    style="font-variant-numeric: tabular-nums; font-size: 15px;">
+                    {{ secondsLeft() > 0 ? formattedTime() : 'Expired' }}
+                </strong>
+            </div>
+
+            <form (ngSubmit)="onVerify()">
+                <div class="field-group">
+                    <label class="field-label">6-Digit Verification Code <span class="req">*</span></label>
+                    <input class="mantine-input" [class.has-error]="errorMsg()" type="text" inputmode="numeric"
+                        autocomplete="one-time-code" maxlength="6" name="code" [ngModel]="code"
+                        (ngModelChange)="onCodeInput($event)" placeholder="000000" style="
+              height: 46px;
+              text-align: center;
+              font-size: 22px;
+              font-weight: 700;
+              letter-spacing: 10px;
+            " />
+                    @if (errorMsg()) {
+                    <span class="field-error">{{ errorMsg() }}</span>
+                    }
+                </div>
+
+                <button type="submit" class="mantine-btn full-width" style="margin-top: 18px;"
+                    [disabled]="loading() || code.length !== 6 || secondsLeft() === 0">
+                    {{ loading() ? 'Verifying...' : 'Verify & Create Account' }}
+                </button>
+            </form>
+
+            <div style="
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          margin-top: 18px;
+          padding-top: 14px;
+          border-top: 1px solid #e9ecef;
+          gap: 10px;
+        ">
+                <button type="button" class="dimmed-link" (click)="backToRegister()">
+                    ← Use another email
+                </button>
+
+                <button type="button" class="mantine-btn-outline"
+                    style="height: 32px; font-size: 12px; padding: 0 12px;"
+                    [disabled]="resending() || resendsRemaining() <= 0 || resendCooldown() > 0" (click)="onResend()">
+                    @if (resendsRemaining() <= 0) { No resends left (0/3) } @else if (resendCooldown()> 0) {
+                        Resend in {{ resendCooldown() }}s ({{ resendsRemaining() }} left)
+                        } @else {
+                        Resend Code ({{ resendsRemaining() }} left)
+                        }
+                </button>
+            </div>
+        </div>
+    </div>
+</div>

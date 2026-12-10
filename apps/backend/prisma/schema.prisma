@@ -15,28 +15,26 @@ datasource db {
 }
 
 model User {
-  id             String     @id @default(uuid())
-  email          String     @unique
-  password       String
-  name           String
-  surname        String
-  dateOfBirth    DateTime
-  phoneNo        String     @unique
-  provider       Provider   @default(EMAIL) // 'EMAIL', 'GOOGLE', 'FACEBOOK'
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  id          String   @id @default(uuid())
+  email       String   @unique
+  password    String
+  name        String
+  surname     String
+  dateOfBirth DateTime
+  phoneNo     String   @unique
+  provider    Provider @default(EMAIL) // 'EMAIL', 'GOOGLE', 'FACEBOOK'
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }
-
 
 model OAuthUser {
-  id             String    @id @default(uuid())
-  email          String    @unique
-  fullName       String
-  provider       Provider  @default(EMAIL) // 'EMAIL', 'GOOGLE', 'FACEBOOK'
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  id        String   @id @default(uuid())
+  email     String   @unique
+  fullName  String
+  provider  Provider @default(EMAIL) // 'EMAIL', 'GOOGLE', 'FACEBOOK'
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
-
 
 enum Provider {
   EMAIL
@@ -51,4 +49,20 @@ model PasswordResetToken {
   expiresAt DateTime
   createdAt DateTime @default(now())
   used      Boolean  @default(false)
+}
+
+model PendingVerification {
+  id          String   @id @default(uuid())
+  email       String   @unique
+  password    String
+  name        String
+  surname     String
+  dateOfBirth DateTime
+  phoneNo     String
+  codeHash    String
+  expiresAt   DateTime
+  resendCount Int      @default(0)
+  attempts    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 }

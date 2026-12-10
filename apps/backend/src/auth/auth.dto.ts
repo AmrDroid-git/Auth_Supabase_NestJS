@@ -104,3 +104,23 @@ export class ResetPasswordTokenDto {
   @IsDate()
   expiresAt: Date;
 }
+
+export class VerifyEmailDto {
+  @IsEmail()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  email: string;
+
+  @IsString()
+  @MinLength(6)
+  code: string;
+}
+
+export class ResendVerificationDto {
+  @IsEmail()
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  email: string;
+}

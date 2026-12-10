@@ -8,11 +8,19 @@ import { hashPassword } from '../helpers/auth-validation';
 
 export const TOKEN_KEY = 'auth_token';
 export const USER_KEY = 'user_data';
+export const PENDING_VERIFY_KEY = 'pending_verification';
 
 export interface AuthResponse {
   accessToken: string;
   expiresIn?: number;
   user: Record<string, any>;
+}
+
+export interface PendingVerificationState {
+  message: string;
+  email: string;
+  expiresAt: string;
+  resendsRemaining: number;
 }
 
 export interface AppNotification {
@@ -72,6 +80,19 @@ export class AuthService {
     this.currentUser.set(null);
   }
 
+  setPendingVerification(state: PendingVerificationState): void {
+    sessionStorage.setItem(PENDING_VERIFY_KEY, JSON.stringify(state));
+  }
+
+  getPendingVerification(): PendingVerificationState | null {
+    const raw = sessionStorage.getItem(PENDING_VERIFY_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }
+
+  clearPendingVerification(): void {
+    sessionStorage.removeItem(PENDING_VERIFY_KEY);
+  }
+
   async login(payload: { email: string; password: string }): Promise<AuthResponse> {
     const secureData = {
       email: payload.email,
@@ -91,15 +112,37 @@ export class AuthService {
     email: string;
     password: string;
     phoneNo: string;
-  }): Promise<AuthResponse> {
+  }): Promise<PendingVerificationState> {
     const secureData = {
       ...payload,
       password: hashPassword(payload.password),
     };
     const res = await firstValueFrom(
-      this.http.post<AuthResponse>(`${environment.apiUrl}/auth/register`, secureData),
+      this.http.post<PendingVerificationState>(`${environment.apiUrl}/auth/register`, secureData),
     );
+    this.setPendingVerification(res);
+    return res;
+  }
+
+  async verifyEmail(email: string, code: string): Promise<AuthResponse> {
+    const res = await firstValueFrom(
+      this.http.post<AuthResponse>(`${environment.apiUrl}/auth/verify-email`, {
+        email,
+        code,
+      }),
+    );
+    this.clearPendingVerification();
     this.saveSession(res);
+    return res;
+  }
+
+  async resendVerification(email: string): Promise<PendingVerificationState> {
+    const res = await firstValueFrom(
+      this.http.post<PendingVerificationState>(`${environment.apiUrl}/auth/resend-verification`, {
+        email,
+      }),
+    );
+    this.setPendingVerification(res);
     return res;
   }
 

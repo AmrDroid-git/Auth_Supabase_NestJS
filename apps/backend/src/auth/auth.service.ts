@@ -10,7 +10,7 @@ import { JwtService } from '@nestjs/jwt';
 import { MailerService } from '@nestjs-modules/mailer';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import * as bcrypt from 'bcrypt';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes, randomInt } from 'crypto';
 
 import { Provider } from '../../generated/prisma';
 import { PrismaService } from '@prisma/prisma.service';
@@ -23,7 +23,13 @@ import {
   UserDto,
   ForgotPasswordDto,
   ResetPasswordDto,
+  VerifyEmailDto,
+  ResendVerificationDto,
 } from '@auth/auth.dto';
+
+const CODE_EXPIRY_MS = 4 * 60 * 1000; // 4 minutes
+const MAX_RESENDS = 3;
+const MAX_ATTEMPTS = 5;
 
 @Injectable()
 export class AuthService {
@@ -58,10 +64,19 @@ export class AuthService {
     };
   }
 
-  async register(dto: RegisterDto) {
-    this.logger.info({ email: dto.email }, 'Register attempt');
+  private hashVerificationCode(email: string, code: string): string {
+    return createHash('sha256')
+      .update(`${email.trim().toLowerCase()}:${code.trim()}`)
+      .digest('hex');
+  }
 
-    // Check if email or phone already exists in standard User table
+  private generateSixDigitCode(): string {
+    return randomInt(100000, 1000000).toString();
+  }
+
+  async register(dto: RegisterDto) {
+    this.logger.info({ email: dto.email }, 'Register verification request');
+
     const existingUser = await this.prisma.user.findFirst({
       where: {
         OR: [{ email: dto.email }, { phoneNo: dto.phoneNo }],
@@ -69,62 +84,280 @@ export class AuthService {
     });
     if (existingUser) {
       if (existingUser.email === dto.email) {
-        this.logger.warn(
-          { email: dto.email },
-          'Registration failed: Email already registered',
-        );
         throw new ConflictException('Email already registered');
       }
       if (existingUser.phoneNo === dto.phoneNo) {
-        this.logger.warn(
-          { phoneNo: dto.phoneNo },
-          'Registration failed: Phone number already registered',
-        );
         throw new ConflictException('Phone number already registered');
       }
     }
 
-    // Check if email already exists in OAuthUser table
     const existingOAuthUser = await this.prisma.oAuthUser.findUnique({
       where: { email: dto.email },
     });
     if (existingOAuthUser) {
-      this.logger.warn(
-        { email: dto.email, provider: existingOAuthUser.provider },
-        'Registration failed: Email already linked to OAuth account',
-      );
       throw new ConflictException(
         `This email is already registered with ${existingOAuthUser.provider}. Please sign in with OAuth.`,
       );
     }
 
-    const hash = await bcrypt.hash(dto.password, 10);
+    const activePendingPhone = await this.prisma.pendingVerification.findFirst({
+      where: {
+        phoneNo: dto.phoneNo,
+        email: { not: dto.email },
+        expiresAt: { gt: new Date() },
+      },
+    });
+    if (activePendingPhone) {
+      throw new ConflictException(
+        'Phone number is currently pending verification by another signup',
+      );
+    }
 
-    const user = await this.prisma.user.create({
-      data: {
+    const hashedPassword = await bcrypt.hash(dto.password, 10);
+    const code = this.generateSixDigitCode();
+    const codeHash = this.hashVerificationCode(dto.email, code);
+    const expiresAt = new Date(Date.now() + CODE_EXPIRY_MS);
+    const parsedDob = parseDate(dto.dateOfBirth);
+
+    await this.prisma.pendingVerification.upsert({
+      where: { email: dto.email },
+      create: {
         email: dto.email,
-        password: hash,
+        password: hashedPassword,
         name: dto.name,
         surname: dto.surname,
-        dateOfBirth: parseDate(dto.dateOfBirth),
+        dateOfBirth: parsedDob,
         phoneNo: dto.phoneNo,
-        provider: Provider.EMAIL,
+        codeHash,
+        expiresAt,
+        resendCount: 0,
+        attempts: 0,
+      },
+      update: {
+        password: hashedPassword,
+        name: dto.name,
+        surname: dto.surname,
+        dateOfBirth: parsedDob,
+        phoneNo: dto.phoneNo,
+        codeHash,
+        expiresAt,
+        resendCount: 0,
+        attempts: 0,
       },
     });
 
-    let authResponse: AuthResponseDto;
-    try {
-      authResponse = this.generateAuthResponse(user);
-      if (!authResponse.accessToken) {
-        this.logger.error('Token generation failed');
-        throw new Error('Token generation failed');
-      }
-    } catch (err) {
-      this.logger.error('Registration failed: ' + err.message);
-      throw new UnauthorizedException('Registration failed: ' + err.message);
+    await this.sendVerificationCodeEmail(dto.email, dto.name, code);
+
+    return {
+      message: 'Verification code sent to your email',
+      email: dto.email,
+      expiresAt: expiresAt.toISOString(),
+      resendsRemaining: MAX_RESENDS,
+    };
+  }
+
+  async verifyEmail(dto: VerifyEmailDto): Promise<AuthResponseDto> {
+    this.logger.info({ email: dto.email }, 'Email verification attempt');
+
+    const pending = await this.prisma.pendingVerification.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (!pending) {
+      throw new BadRequestException(
+        'No pending verification found. Please register again.',
+      );
     }
 
-    return authResponse;
+    if (pending.expiresAt < new Date()) {
+      throw new BadRequestException(
+        'Verification code has expired. Please request a new code.',
+      );
+    }
+
+    if (pending.attempts >= MAX_ATTEMPTS) {
+      throw new BadRequestException(
+        'Too many invalid attempts. Please request a new verification code.',
+      );
+    }
+
+    const incomingHash = this.hashVerificationCode(dto.email, dto.code);
+    if (incomingHash !== pending.codeHash) {
+      await this.prisma.pendingVerification.update({
+        where: { id: pending.id },
+        data: { attempts: { increment: 1 } },
+      });
+      const remaining = MAX_ATTEMPTS - (pending.attempts + 1);
+      throw new BadRequestException(
+        remaining > 0
+          ? `Invalid verification code. ${remaining} attempt(s) remaining.`
+          : 'Too many invalid attempts. Please request a new verification code.',
+      );
+    }
+
+    const user = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.user.findFirst({
+        where: {
+          OR: [{ email: pending.email }, { phoneNo: pending.phoneNo }],
+        },
+      });
+      if (existing) {
+        await tx.pendingVerification.delete({ where: { id: pending.id } });
+        throw new ConflictException(
+          existing.email === pending.email
+            ? 'Email already registered'
+            : 'Phone number already registered',
+        );
+      }
+
+      const createdUser = await tx.user.create({
+        data: {
+          email: pending.email,
+          password: pending.password,
+          name: pending.name,
+          surname: pending.surname,
+          dateOfBirth: pending.dateOfBirth,
+          phoneNo: pending.phoneNo,
+          provider: Provider.EMAIL,
+        },
+      });
+
+      await tx.pendingVerification.delete({ where: { id: pending.id } });
+      return createdUser;
+    });
+
+    this.logger.info({ email: user.email }, 'Email verified and user created');
+    return this.generateAuthResponse(user);
+  }
+
+  async resendVerification(dto: ResendVerificationDto) {
+    this.logger.info({ email: dto.email }, 'Resend verification code attempt');
+
+    const pending = await this.prisma.pendingVerification.findUnique({
+      where: { email: dto.email },
+    });
+
+    if (!pending) {
+      throw new BadRequestException(
+        'No pending registration found. Please register again.',
+      );
+    }
+
+    if (pending.resendCount >= MAX_RESENDS) {
+      throw new BadRequestException(
+        'Maximum resend limit (3) reached. Please register again.',
+      );
+    }
+
+    const elapsedMs = Date.now() - pending.updatedAt.getTime();
+    if (elapsedMs < 10_000) {
+      throw new BadRequestException(
+        'Please wait a few seconds before requesting another code.',
+      );
+    }
+
+    const code = this.generateSixDigitCode();
+    const codeHash = this.hashVerificationCode(pending.email, code);
+    const expiresAt = new Date(Date.now() + CODE_EXPIRY_MS);
+
+    const updated = await this.prisma.pendingVerification.update({
+      where: { id: pending.id },
+      data: {
+        codeHash,
+        expiresAt,
+        resendCount: { increment: 1 },
+        attempts: 0,
+      },
+    });
+
+    await this.sendVerificationCodeEmail(pending.email, pending.name, code);
+
+    return {
+      message: 'A new verification code has been sent to your email',
+      email: pending.email,
+      expiresAt: expiresAt.toISOString(),
+      resendsRemaining: MAX_RESENDS - updated.resendCount,
+    };
+  }
+
+  private async sendVerificationCodeEmail(
+    email: string,
+    name: string,
+    code: string,
+  ) {
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <title>Verify Your Email</title>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #1e293b;
+            max-width: 560px;
+            margin: 0 auto;
+            padding: 20px;
+          }
+          .header {
+            background-color: #1e293b;
+            color: #ffffff;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px 8px 0 0;
+          }
+          .content {
+            background-color: #f8fafc;
+            padding: 24px;
+            border: 1px solid #e2e8f0;
+            border-radius: 0 0 8px 8px;
+          }
+          .code-box {
+            background-color: #ffffff;
+            border: 2px dashed #228be6;
+            border-radius: 8px;
+            padding: 16px;
+            text-align: center;
+            font-size: 32px;
+            font-weight: 700;
+            letter-spacing: 8px;
+            color: #228be6;
+            margin: 20px 0;
+          }
+          .footer {
+            margin-top: 16px;
+            font-size: 12px;
+            color: #64748b;
+            text-align: center;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <h2 style="margin: 0;">Verify Your Email Address</h2>
+        </div>
+        <div class="content">
+          <p>Hello ${name || 'there'},</p>
+          <p>Use the verification code below to complete your registration:</p>
+          <div class="code-box">${code}</div>
+          <p><strong>This code will expire in 4 minutes.</strong></p>
+          <p>If you did not create an account, you can safely ignore this email. Never share this code with anyone.</p>
+        </div>
+        <div class="footer">
+          <p>This is an automated message. Please do not reply.</p>
+        </div>
+      </body>
+      </html>
+    `;
+
+    await this.mailerService.sendMail({
+      to: email,
+      subject: 'Your Email Verification Code',
+      html: htmlContent,
+    });
+
+    this.logger.info({ email }, 'Verification code email sent');
   }
 
   async login(dto: LoginDto) {
@@ -134,19 +367,11 @@ export class AuthService {
       where: { email: dto.email },
     });
     if (!user || !user.password) {
-      this.logger.warn(
-        { email: dto.email },
-        'Login failed: Invalid credentials',
-      );
       throw new UnauthorizedException('Invalid credentials');
     }
 
     const match = await bcrypt.compare(dto.password, user.password);
     if (!match) {
-      this.logger.warn(
-        { email: dto.email },
-        'Login failed: Invalid credentials',
-      );
       throw new UnauthorizedException('Invalid credentials');
     }
 
@@ -157,29 +382,19 @@ export class AuthService {
   async oauthLogin(dto: OAuthLoginDto) {
     this.logger.info({ provider: dto.provider }, 'OAuth login attempt');
 
-    // Verify the Supabase access token server-side
     const supabase = this.getSupabaseClient();
     const { data, error } = await supabase.auth.getUser(dto.token);
 
     if (error || !data.user?.email) {
-      this.logger.warn(
-        { error: error?.message },
-        'OAuth login failed: Invalid Supabase token',
-      );
       throw new UnauthorizedException('Invalid or expired OAuth token');
     }
 
     const verifiedEmail = data.user.email.trim().toLowerCase();
 
-    // Prevent duplicate email if already registered with email/password
     const existingPasswordUser = await this.prisma.user.findUnique({
       where: { email: verifiedEmail },
     });
     if (existingPasswordUser) {
-      this.logger.warn(
-        { email: verifiedEmail },
-        'OAuth login failed: Email already registered with password',
-      );
       throw new ConflictException(
         'This email is already registered with a password. Please sign in with email and password.',
       );
@@ -191,7 +406,6 @@ export class AuthService {
 
     if (existingOAuthUser) {
       const { name, surname } = this.splitFullName(existingOAuthUser.fullName);
-      this.logger.info({ email: verifiedEmail }, 'OAuth login successful');
       return this.generateAuthResponse({
         id: existingOAuthUser.id,
         email: existingOAuthUser.email,
@@ -217,10 +431,6 @@ export class AuthService {
     });
 
     const { name, surname } = this.splitFullName(newUser.fullName);
-    this.logger.info(
-      { email: verifiedEmail },
-      'OAuth user created and logged in',
-    );
 
     return this.generateAuthResponse({
       id: newUser.id,
@@ -235,38 +445,17 @@ export class AuthService {
   async forgotPassword(dto: ForgotPasswordDto) {
     this.logger.info({ email: dto.email }, 'Forgot password attempt');
 
-    try {
-      const user = await this.prisma.user.findUnique({
-        where: { email: dto.email },
-      });
+    const user = await this.prisma.user.findUnique({
+      where: { email: dto.email },
+    });
 
-      if (!user) {
-        this.logger.warn(
-          { email: dto.email },
-          'Forgot password failed: User not found',
-        );
-        throw new UnauthorizedException('User not found');
-      }
-
-      this.logger.info(
-        { email: dto.email, userId: user.id },
-        'User found, sending reset link',
-      );
-
-      await this.sendResetPasswordLink(user.id, dto.email);
-
-      return { message: 'Password reset link sent to your email' };
-    } catch (error) {
-      this.logger.error(
-        {
-          email: dto.email,
-          error: error.message,
-          stack: error.stack,
-        },
-        'Forgot password error',
-      );
-      throw error;
+    if (!user) {
+      throw new UnauthorizedException('User not found');
     }
+
+    await this.sendResetPasswordLink(user.id, dto.email);
+
+    return { message: 'Password reset link sent to your email' };
   }
 
   async resetPassword(dto: ResetPasswordDto) {
@@ -277,17 +466,14 @@ export class AuthService {
     });
 
     if (!resetToken) {
-      this.logger.warn('Password reset failed: Invalid token');
       throw new BadRequestException('Invalid or expired reset token');
     }
 
     if (resetToken.used) {
-      this.logger.warn('Password reset failed: Token already used');
       throw new BadRequestException('Reset token has already been used');
     }
 
     if (resetToken.expiresAt < new Date()) {
-      this.logger.warn('Password reset failed: Token expired');
       throw new BadRequestException('Reset token has expired');
     }
 
@@ -296,7 +482,6 @@ export class AuthService {
     });
 
     if (!user) {
-      this.logger.warn('Password reset failed: User not found');
       throw new BadRequestException('User not found');
     }
 
@@ -313,45 +498,24 @@ export class AuthService {
       }),
     ]);
 
-    this.logger.info({ email: user.email }, 'Password reset successful');
-
     return { message: 'Password reset successful' };
   }
 
-  private async sendResetPasswordLink(
-    userId: string,
-    email: string,
-  ): Promise<void> {
-    try {
-      this.logger.info(
-        { email, userId },
-        'Starting password reset link generation',
-      );
+  private async sendResetPasswordLink(userId: string, email: string) {
+    const token = randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 3600000);
 
-      // Generate a cryptographically random token (not a login JWT)
-      const token = randomBytes(32).toString('hex');
+    await this.prisma.passwordResetToken.create({
+      data: {
+        email,
+        token,
+        expiresAt,
+      },
+    });
 
-      const expiresAt = new Date();
-      expiresAt.setHours(expiresAt.getHours() + 1);
+    const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:4200'}/reset-password?token=${token}`;
 
-      this.logger.info(
-        { email, token: token.substring(0, 8) + '...' },
-        'Generated reset token',
-      );
-
-      await this.prisma.passwordResetToken.create({
-        data: {
-          email,
-          token,
-          expiresAt,
-        },
-      });
-
-      this.logger.info({ email }, 'Reset token saved to database');
-
-      const resetUrl = `${process.env.FRONTEND_URL || 'http://localhost:3000'}/reset-password?token=${token}`;
-
-      const htmlContent = `
+    const htmlContent = `
       <!DOCTYPE html>
       <html>
       <head>
@@ -402,16 +566,11 @@ export class AuthService {
           <div class="content">
               <p>Hello,</p>
               <p>You have requested to reset your password. Click the button below to reset your password:</p>
-              
               <a href="${resetUrl}" class="button">Reset Password</a>
-              
               <p>If the button doesn't work, you can copy and paste this link into your browser:</p>
               <p>${resetUrl}</p>
-              
               <p><strong>This link will expire in 1 hour for security reasons.</strong></p>
-              
               <p>If you didn't request this password reset, please ignore this email. Your password will remain unchanged.</p>
-              
               <p>Best regards,<br>Your Application Team</p>
           </div>
           <div class="footer">
@@ -420,27 +579,12 @@ export class AuthService {
       </body>
       </html>
     `;
-      this.logger.info({ email }, 'Sending password reset email');
 
-      await this.mailerService.sendMail({
-        to: email,
-        subject: 'Password Reset Request',
-        html: htmlContent,
-      });
-
-      this.logger.info({ email }, 'Password reset email sent successfully');
-    } catch (error) {
-      this.logger.error(
-        {
-          email,
-          userId,
-          error: error.message,
-          stack: error.stack,
-        },
-        'Error sending password reset link',
-      );
-      throw error;
-    }
+    await this.mailerService.sendMail({
+      to: email,
+      subject: 'Password Reset Request',
+      html: htmlContent,
+    });
   }
 
   private generateToken(userId: string, email: string) {

@@ -1,6 +1,14 @@
-import { Body, Controller, Post, Get, HttpCode, HttpStatus } from '@nestjs/common';
+import { Body, Controller, Post, HttpCode, HttpStatus } from '@nestjs/common';
 
-import { RegisterDto, LoginDto, OAuthLoginDto, ForgotPasswordDto, ResetPasswordDto } from '@auth/auth.dto';
+import {
+  RegisterDto,
+  LoginDto,
+  OAuthLoginDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+  VerifyEmailDto,
+  ResendVerificationDto,
+} from '@auth/auth.dto';
 import { AuthService } from '@auth/auth.service';
 
 @Controller('auth')
@@ -11,6 +19,18 @@ export class AuthController {
   @HttpCode(HttpStatus.CREATED)
   register(@Body() registerDto: RegisterDto) {
     return this.authService.register(registerDto);
+  }
+
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  verifyEmail(@Body() verifyEmailDto: VerifyEmailDto) {
+    return this.authService.verifyEmail(verifyEmailDto);
+  }
+
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.OK)
+  resendVerification(@Body() resendDto: ResendVerificationDto) {
+    return this.authService.resendVerification(resendDto);
   }
 
   @Post('login')
