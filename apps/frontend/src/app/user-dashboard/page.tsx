@@ -1,11 +1,11 @@
-'use client';
-import { useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Container, Text, LoadingOverlay } from '@mantine/core';
+"use client";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Container, Text, LoadingOverlay } from "@mantine/core";
 
-import { Navbar } from '../../components/Dashboard/Navbar/Navbar';
-import { authAPI } from '../../../lib/api/auth-api';
-import { sessionManager, User } from '../../../lib/auth/session';
+import { Navbar } from "../../components/Dashboard/Navbar/Navbar";
+import { authAPI } from "../../../lib/api/auth-api";
+import { sessionManager, User } from "../../../lib/auth/session";
 
 export default function HomePage() {
   const router = useRouter();
@@ -13,29 +13,37 @@ export default function HomePage() {
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    // Check if user is authenticated
+    // Check if user is authenticated (automatically deletes expired tokens)
     if (!sessionManager.isAuthenticated()) {
-      router.push('/');
+      router.push("/");
       return;
     }
 
     // Get user data
     const userData = sessionManager.getUser();
+    if (!userData) {
+      sessionManager.clearAuth();
+      router.push("/");
+      return;
+    }
+
     setUser(userData);
     setLoading(false);
 
     const fetchData = async () => {
-      const response = await authAPI.test();
-      console.log(response);
+      try {
+        const response = await authAPI.test();
+        console.log(response);
+      } catch {
+        // 401 responses are handled by the Axios interceptor in auth-api.ts
+      }
     };
 
     fetchData();
   }, [router]);
 
   if (loading) {
-    return (
-      <LoadingOverlay visible={loading} />
-    );
+    return <LoadingOverlay visible={loading} />;
   }
 
   if (!user) {
@@ -51,4 +59,4 @@ export default function HomePage() {
       <Navbar />
     </>
   );
-} 
+}

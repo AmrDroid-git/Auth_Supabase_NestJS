@@ -12,6 +12,29 @@ export interface User {
   surname: string;
 }
 
+function isTokenExpired(token: string): boolean {
+  try {
+    const payloadBase64 = token.split(".")[1];
+    if (!payloadBase64) return true;
+
+    const base64 = payloadBase64.replace(/-/g, "+").replace(/_/g, "/");
+    const jsonPayload = decodeURIComponent(
+      atob(base64)
+        .split("")
+        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
+        .join(""),
+    );
+
+    const { exp } = JSON.parse(jsonPayload);
+    if (!exp) return false;
+
+    // Treat token as expired 10 seconds early to prevent mid-request 401 errors
+    return Date.now() >= exp * 1000 - 10_000;
+  } catch {
+    return true;
+  }
+}
+
 export const sessionManager = {
   // Save authentication data
   setAuth: (authData: AuthResponse, userData?: Partial<User>) => {
@@ -23,10 +46,18 @@ export const sessionManager = {
     }
   },
 
-  // Get stored token
+  // Get stored token (automatically clears storage if expired)
   getToken: (): string | null => {
     if (typeof window !== "undefined") {
-      return localStorage.getItem(TOKEN_KEY);
+      const token = localStorage.getItem(TOKEN_KEY);
+      if (!token) return null;
+
+      if (isTokenExpired(token)) {
+        sessionManager.clearAuth();
+        return null;
+      }
+
+      return token;
     }
     return null;
   },
@@ -55,6 +86,7 @@ export const sessionManager = {
 
   // Logout
   logout: (router?: AppRouterInstance) => {
+    sessionManager.clearAuth();
     if (router) {
       // Use Next.js router for client-side navigation
       router.push("/");
@@ -64,6 +96,5 @@ export const sessionManager = {
         window.location.href = "/";
       }
     }
-    sessionManager.clearAuth();
   },
 };
