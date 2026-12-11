@@ -38,8 +38,8 @@ export interface UserProfile {
   email: string;
   name: string;
   surname: string;
-  dateOfBirth: string;
-  phoneNo: string;
+  dateOfBirth: string | null;
+  phoneNo: string | null;
   provider: string;
   username: string | null;
   bio: string | null;

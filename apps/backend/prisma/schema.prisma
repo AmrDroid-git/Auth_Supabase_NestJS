@@ -18,11 +18,11 @@ datasource db {
 model User {
   id          String        @id @default(uuid())
   email       String        @unique
-  password    String
+  password    String?
   name        String
   surname     String
-  dateOfBirth DateTime
-  phoneNo     String        @unique
+  dateOfBirth DateTime?
+  phoneNo     String?       @unique
   provider    Provider      @default(EMAIL) // 'EMAIL', 'GOOGLE', 'FACEBOOK'
   username    String?       @unique
   bio         String?
@@ -49,16 +49,6 @@ model User {
 
   @@index([status])
   @@index([createdAt])
-}
-
-model OAuthUser {
-  id        String   @id @default(uuid())
-  email     String   @unique
-  fullName  String
-  avatarUrl String?
-  provider  Provider @default(EMAIL) // 'EMAIL', 'GOOGLE', 'FACEBOOK'
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 }
 
 enum Provider {

@@ -185,20 +185,16 @@ export class AuthService {
     });
     if (existingUser) {
       if (existingUser.email === dto.email) {
+        if (existingUser.provider !== Provider.EMAIL) {
+          throw new ConflictException(
+            `This email is already registered with ${existingUser.provider}. Please sign in with OAuth.`,
+          );
+        }
         throw new ConflictException('Email already registered');
       }
       if (existingUser.phoneNo === dto.phoneNo) {
         throw new ConflictException('Phone number already registered');
       }
-    }
-
-    const existingOAuthUser = await this.prisma.oAuthUser.findUnique({
-      where: { email: dto.email },
-    });
-    if (existingOAuthUser) {
-      throw new ConflictException(
-        `This email is already registered with ${existingOAuthUser.provider}. Please sign in with OAuth.`,
-      );
     }
 
     const hashedPassword = await bcrypt.hash(dto.password, 10);
@@ -485,30 +481,31 @@ export class AuthService {
     }
 
     const verifiedEmail = data.user.email.trim().toLowerCase();
+    const googleAvatar: string | null =
+      data.user.user_metadata?.avatar_url ||
+      data.user.user_metadata?.picture ||
+      null;
 
-    const existingPasswordUser = await this.prisma.user.findUnique({
-      where: { email: verifiedEmail },
-    });
-    if (existingPasswordUser) {
-      throw new ConflictException(
-        'This email is already registered with a password. Please sign in with email and password.',
-      );
-    }
-
-    const existingOAuthUser = await this.prisma.oAuthUser.findUnique({
+    const existingUser = await this.prisma.user.findUnique({
       where: { email: verifiedEmail },
     });
 
-    if (existingOAuthUser) {
-      const { name, surname } = this.splitFullName(existingOAuthUser.fullName);
-      return this.generateAuthResponse({
-        id: existingOAuthUser.id,
-        email: existingOAuthUser.email,
-        name,
-        surname,
-        createdAt: existingOAuthUser.createdAt,
-        updatedAt: existingOAuthUser.updatedAt,
-      });
+    if (existingUser) {
+      if (existingUser.provider === Provider.EMAIL && existingUser.password) {
+        throw new ConflictException(
+          'This email is already registered with a password. Please sign in with email and password.',
+        );
+      }
+
+      const user =
+        !existingUser.avatarUrl && googleAvatar
+          ? await this.prisma.user.update({
+              where: { id: existingUser.id },
+              data: { avatarUrl: googleAvatar },
+            })
+          : existingUser;
+
+      return this.generateAuthResponse(user);
     }
 
     const resolvedFullName =
@@ -517,44 +514,36 @@ export class AuthService {
       data.user.user_metadata?.name ||
       verifiedEmail.split('@')[0];
 
-    const newUser = await this.prisma.oAuthUser.create({
+    const { name, surname } = this.splitFullName(resolvedFullName);
+
+    const newUser = await this.prisma.user.create({
       data: {
         email: verifiedEmail,
-        fullName: resolvedFullName,
+        name: name || verifiedEmail.split('@')[0],
+        surname: surname || '',
+        avatarUrl: googleAvatar,
         provider: dto.provider as Provider,
+        isVerified: true,
       },
     });
 
-    const { name, surname } = this.splitFullName(newUser.fullName);
-
-    return this.generateAuthResponse({
-      id: newUser.id,
-      email: newUser.email,
-      name,
-      surname,
-      createdAt: newUser.createdAt,
-      updatedAt: newUser.updatedAt,
-    });
+    return this.generateAuthResponse(newUser);
   }
 
   async forgotPassword(dto: ForgotPasswordDto) {
     await this.verifyCaptcha(dto.captchaToken);
     this.logger.info({ email: dto.email }, 'Forgot password OTP request');
 
-    const oauthUser = await this.prisma.oAuthUser.findUnique({
-      where: { email: dto.email },
-    });
-    if (oauthUser) {
-      throw new BadRequestException(
-        `This email is linked to ${oauthUser.provider} sign-in. Password reset is only available for standard email accounts.`,
-      );
-    }
-
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
     if (!user) {
       throw new UnauthorizedException('No account found with this email');
+    }
+    if (user.provider !== Provider.EMAIL || !user.password) {
+      throw new BadRequestException(
+        `This email is linked to ${user.provider} sign-in. Password reset is only available for standard email accounts.`,
+      );
     }
 
     const code = this.generateSixDigitCode();
