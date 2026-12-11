@@ -1,8 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-navbar',
+  standalone: true,
   styleUrl: './navbar.css',
   template: `
     <nav class="navbar">
@@ -29,9 +31,9 @@ import { AuthService } from '../../core/services/auth.service';
       <div class="navbarMain">
         <button
           class="link"
-          [class.active]="active() === 0"
+          [class.active]="isHomeActive()"
           data-tooltip="Home"
-          (click)="active.set(0)"
+          (click)="goDashboard(0)"
         >
           <svg
             width="20"
@@ -52,9 +54,9 @@ import { AuthService } from '../../core/services/auth.service';
 
         <button
           class="link"
-          [class.active]="active() === 1"
+          [class.active]="!isProfileActive() && active() === 1"
           data-tooltip="Dashboard"
-          (click)="active.set(1)"
+          (click)="goDashboard(1)"
         >
           <svg
             width="20"
@@ -74,7 +76,7 @@ import { AuthService } from '../../core/services/auth.service';
 
         <button
           class="link"
-          [class.active]="active() === 2"
+          [class.active]="!isProfileActive() && active() === 2"
           data-tooltip="Analytics"
           (click)="active.set(2)"
         >
@@ -100,7 +102,7 @@ import { AuthService } from '../../core/services/auth.service';
 
         <button
           class="link"
-          [class.active]="active() === 3"
+          [class.active]="!isProfileActive() && active() === 3"
           data-tooltip="Releases"
           (click)="active.set(3)"
         >
@@ -125,9 +127,9 @@ import { AuthService } from '../../core/services/auth.service';
 
         <button
           class="link"
-          [class.active]="active() === 4"
-          data-tooltip="Account"
-          (click)="active.set(4)"
+          [class.active]="isProfileActive()"
+          data-tooltip="My Profile"
+          (click)="goProfile()"
         >
           <svg
             width="20"
@@ -146,7 +148,7 @@ import { AuthService } from '../../core/services/auth.service';
 
         <button
           class="link"
-          [class.active]="active() === 5"
+          [class.active]="!isProfileActive() && active() === 5"
           data-tooltip="Security"
           (click)="active.set(5)"
         >
@@ -170,7 +172,7 @@ import { AuthService } from '../../core/services/auth.service';
 
         <button
           class="link"
-          [class.active]="active() === 6"
+          [class.active]="!isProfileActive() && active() === 6"
           data-tooltip="Settings"
           (click)="active.set(6)"
         >
@@ -235,7 +237,26 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class NavbarComponent {
   private auth = inject(AuthService);
-  active = signal(2);
+  private router = inject(Router);
+  active = signal(0);
+
+  isProfileActive(): boolean {
+    return this.router.url.startsWith('/user-dashboard/profile');
+  }
+
+  isHomeActive(): boolean {
+    return !this.isProfileActive() && this.active() === 0;
+  }
+
+  goDashboard(tabIndex: number): void {
+    this.active.set(tabIndex);
+    this.router.navigate(['/user-dashboard']);
+  }
+
+  goProfile(): void {
+    this.active.set(4);
+    this.router.navigate(['/user-dashboard/profile']);
+  }
 
   handleLogout(): void {
     this.auth.showNotification('error', 'Logout', 'You have been logged out');

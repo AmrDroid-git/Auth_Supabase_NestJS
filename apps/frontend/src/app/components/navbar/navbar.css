@@ -1,10 +1,13 @@
 .navbar {
+    position: sticky;
+    top: 0;
     width: 100px;
     height: 100vh;
     padding: 16px;
     display: flex;
     flex-direction: column;
     align-items: center;
+    flex-shrink: 0;
     border-right: 1px solid #dee2e6;
     background-color: #f8f9fa;
 }
@@ -23,12 +26,14 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    gap: 6px;
 }
 
 .navbarBottom {
     display: flex;
     flex-direction: column;
     align-items: center;
+    gap: 6px;
 }
 
 .link {
@@ -42,6 +47,7 @@
     align-items: center;
     justify-content: center;
     color: #495057;
+    text-decoration: none;
     cursor: pointer;
     transition: background-color 0.15s ease, color 0.15s ease;
 }

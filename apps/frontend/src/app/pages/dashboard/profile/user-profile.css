@@ -1,0 +1,239 @@
+.profile-page {
+    max-width: 920px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.loading-box {
+    text-align: center;
+    color: #495057;
+    padding: 40px;
+}
+
+.profile-hero {
+    background: #ffffff;
+    border: 1px solid #dee2e6;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.cover-banner {
+    height: 150px;
+    background: linear-gradient(135deg, #1c7ed6 0%, #339af0 50%, #74c0fc 100%);
+}
+
+.hero-content {
+    padding: 0 24px 16px;
+    display: flex;
+    align-items: flex-end;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.avatar-ring {
+    width: 104px;
+    height: 104px;
+    border-radius: 50%;
+    border: 4px solid #ffffff;
+    background: #228be6;
+    color: #ffffff;
+    margin-top: -46px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 34px;
+    font-weight: 700;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.avatar-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.hero-info {
+    flex: 1;
+    min-width: 200px;
+    padding-top: 10px;
+}
+
+.name-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.full-name {
+    font-size: 22px;
+    font-weight: 700;
+    color: #141517;
+}
+
+.role-badge {
+    background: #e7f5ff;
+    color: #1971c2;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+}
+
+.handle-text {
+    font-size: 14px;
+    color: #495057;
+    margin-top: 2px;
+}
+
+.muted {
+    color: #868e96;
+    font-style: italic;
+}
+
+/* Facebook-style Pen Edit Button */
+.edit-pen-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 8px;
+    border: none;
+    background: #e7f5ff;
+    color: #1971c2;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+.edit-pen-btn:hover {
+    background: #d0ebff;
+}
+
+.bio-bar {
+    padding: 14px 24px 20px;
+    border-top: 1px solid #f1f3f5;
+}
+
+.bio-text {
+    font-size: 14px;
+    color: #212529;
+    line-height: 1.5;
+    white-space: pre-line;
+}
+
+.bio-placeholder {
+    font-size: 14px;
+    color: #868e96;
+    cursor: pointer;
+}
+
+.bio-placeholder:hover {
+    color: #228be6;
+    text-decoration: underline;
+}
+
+.profile-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 18px;
+}
+
+@media (max-width: 768px) {
+    .profile-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.info-card {
+    padding: 22px;
+}
+
+.card-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #141517;
+    margin-bottom: 14px;
+}
+
+.card-header-row .card-title {
+    margin-bottom: 0;
+}
+
+.detail-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f8f9fa;
+}
+
+.detail-row dt {
+    color: #868e96;
+}
+
+.detail-row dd {
+    color: #212529;
+    font-weight: 500;
+    text-align: right;
+}
+
+.address-box {
+    font-size: 14px;
+    color: #212529;
+    line-height: 1.55;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.addr-tag {
+    align-self: flex-start;
+    background: #f1f3f5;
+    color: #495057;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 6px;
+    margin-bottom: 4px;
+}
+
+.addr-name {
+    font-weight: 600;
+}
+
+.addr-country {
+    color: #868e96;
+    font-size: 13px;
+    margin-top: 2px;
+}
+
+.empty-address {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+    font-size: 14px;
+    color: #868e96;
+}

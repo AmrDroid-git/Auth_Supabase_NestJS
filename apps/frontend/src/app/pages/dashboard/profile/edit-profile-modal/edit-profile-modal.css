@@ -1,0 +1,129 @@
+.edit-modal-card {
+    background: #ffffff;
+    width: 100%;
+    max-width: 580px;
+    max-height: 90vh;
+    border-radius: 10px;
+    padding: 22px 24px;
+    box-shadow: 0 20px 45px rgba(0, 0, 0, 0.28);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.modal-sub {
+    font-size: 13px;
+    color: #868e96;
+    margin-top: 2px;
+}
+
+.edit-modal-body {
+    overflow-y: auto;
+    padding-right: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.section-block {
+    border-top: 1px solid #f1f3f5;
+    padding-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.section-heading {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #495057;
+}
+
+.label-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.char-count {
+    font-size: 12px;
+    color: #868e96;
+}
+
+.char-count.limit-near {
+    color: #e67700;
+    font-weight: 600;
+}
+
+.prefix-input {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.at-prefix {
+    position: absolute;
+    left: 11px;
+    color: #868e96;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.prefix-input .mantine-input {
+    padding-left: 26px;
+}
+
+.mantine-textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #ced4da;
+    border-radius: 8px;
+    font-size: 14px;
+    color: #212529;
+    resize: vertical;
+    outline: none;
+    line-height: 1.45;
+}
+
+.mantine-textarea:focus {
+    border-color: #228be6;
+}
+
+.mantine-textarea.has-error {
+    border-color: #fa5252;
+}
+
+.checkbox-align {
+    justify-content: flex-end;
+    padding-bottom: 6px;
+}
+
+.checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #212529;
+    cursor: pointer;
+}
+
+.address-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #f8f9fa;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid #e9ecef;
+}
+
+.dedicated-note {
+    font-size: 12px;
+    color: #868e96;
+    background: #f8f9fa;
+    padding: 8px 12px;
+    border-radius: 6px;
+}

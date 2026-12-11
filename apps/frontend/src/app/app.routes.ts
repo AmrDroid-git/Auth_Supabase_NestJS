@@ -30,6 +30,13 @@ export const routes: Routes = [
     path: 'user-dashboard',
     canActivate: [authGuard],
     loadComponent: () => import('./pages/dashboard/dashboard').then((m) => m.DashboardComponent),
+    children: [
+      {
+        path: 'profile',
+        loadComponent: () =>
+          import('./pages/dashboard/profile/user-profile').then((m) => m.UserProfileComponent),
+      },
+    ],
   },
   { path: '**', redirectTo: '' },
 ];

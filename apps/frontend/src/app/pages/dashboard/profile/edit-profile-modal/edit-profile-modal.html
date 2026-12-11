@@ -1,0 +1,223 @@
+<div class="modal-backdrop" (click)="closed.emit()">
+    <div class="edit-modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+            <div>
+                <h3>Edit Profile</h3>
+                <p class="modal-sub">Update your nickname, bio, address, and privacy preferences</p>
+            </div>
+            <button type="button" class="toast-close" (click)="closed.emit()" aria-label="Close">
+                ×
+            </button>
+        </div>
+
+        <form (ngSubmit)="onSubmit()" class="edit-modal-body">
+            <!-- Identity & Bio -->
+            <div class="section-block">
+                <div class="field-group">
+                    <div class="label-row">
+                        <label class="field-label" for="username">Nickname (Handle)</label>
+                        <span class="char-count">{{ username.length }}/{{ maxUsernameLength }}</span>
+                    </div>
+                    <div class="prefix-input">
+                        <span class="at-prefix">@</span>
+                        <input id="username" name="username" type="text" class="mantine-input"
+                            [class.has-error]="errors()['username']" [maxlength]="maxUsernameLength"
+                            placeholder="your_nickname" [(ngModel)]="username" />
+                    </div>
+                    @if (errors()['username']) {
+                    <span class="field-error">{{ errors()['username'] }}</span>
+                    }
+                </div>
+
+                <div class="field-group">
+                    <div class="label-row">
+                        <label class="field-label" for="bio">Bio</label>
+                        <span class="char-count" [class.limit-near]="bio.length > 260">
+                            {{ bio.length }}/{{ maxBioLength }}
+                        </span>
+                    </div>
+                    <textarea id="bio" name="bio" rows="3" class="mantine-textarea" [class.has-error]="errors()['bio']"
+                        [maxlength]="maxBioLength"
+                        placeholder="Describe who you are, what you love, or what you sell..."
+                        [(ngModel)]="bio"></textarea>
+                    @if (errors()['bio']) {
+                    <span class="field-error">{{ errors()['bio'] }}</span>
+                    }
+                </div>
+            </div>
+
+            <!-- Details & Regional -->
+            <div class="section-block">
+                <h4 class="section-heading">Details & Regional Settings</h4>
+                <div class="form-row-2">
+                    <div class="field-group">
+                        <label class="field-label" for="gender">Gender</label>
+                        <select id="gender" name="gender" class="mantine-input" [(ngModel)]="gender">
+                            <option value="">Not specified</option>
+                            <option value="MALE">Male</option>
+                            <option value="FEMALE">Female</option>
+                            <option value="OTHER">Other</option>
+                            <option value="PREFER_NOT_TO_SAY">Prefer not to say</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label" for="timezone">Timezone</label>
+                        <input id="timezone" name="timezone" type="text" class="mantine-input"
+                            placeholder="e.g. Africa/Tunis" [(ngModel)]="timezone" />
+                    </div>
+                </div>
+
+                <div class="form-row-2">
+                    <div class="field-group">
+                        <label class="field-label" for="locale">Language</label>
+                        <select id="locale" name="locale" class="mantine-input" [(ngModel)]="locale">
+                            <option value="en">English (en)</option>
+                            <option value="fr">Français (fr)</option>
+                            <option value="ar">العربية (ar)</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label" for="currency">Currency</label>
+                        <select id="currency" name="currency" class="mantine-input" [(ngModel)]="currency">
+                            <option value="USD">USD ($)</option>
+                            <option value="EUR">EUR (€)</option>
+                            <option value="TND">TND (DT)</option>
+                            <option value="GBP">GBP (£)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Privacy -->
+            <div class="section-block">
+                <h4 class="section-heading">Privacy</h4>
+                <div class="form-row-2">
+                    <div class="field-group">
+                        <label class="field-label" for="visibility">Profile Visibility</label>
+                        <select id="visibility" name="profileVisibility" class="mantine-input"
+                            [(ngModel)]="profileVisibility">
+                            <option value="PUBLIC">Public</option>
+                            <option value="FRIENDS_ONLY">Friends Only</option>
+                            <option value="PRIVATE">Private</option>
+                        </select>
+                    </div>
+
+                    <div class="field-group checkbox-align">
+                        <label class="checkbox-label">
+                            <input type="checkbox" name="showOnlineStatus" [(ngModel)]="showOnlineStatus" />
+                            <span>Show online activity status</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Default Address -->
+            <div class="section-block">
+                <div class="label-row">
+                    <h4 class="section-heading">Default Address</h4>
+                    <label class="checkbox-label">
+                        <input type="checkbox" name="includeAddress" [(ngModel)]="includeAddress" />
+                        <span>{{ includeAddress ? 'Enabled' : 'Add / Edit Address' }}</span>
+                    </label>
+                </div>
+
+                @if (includeAddress) {
+                <div class="address-grid">
+                    <div class="form-row-2">
+                        <div class="field-group">
+                            <label class="field-label">Label</label>
+                            <input type="text" name="addressLabel" class="mantine-input" placeholder="Home, Work..."
+                                [(ngModel)]="addressLabel" />
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label">Address Type</label>
+                            <select name="addressType" class="mantine-input" [(ngModel)]="addressType">
+                                <option value="BOTH">Shipping & Billing</option>
+                                <option value="SHIPPING">Shipping Only</option>
+                                <option value="BILLING">Billing Only</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row-2">
+                        <div class="field-group">
+                            <label class="field-label">Recipient Name <span class="req">*</span></label>
+                            <input type="text" name="recipientName" class="mantine-input"
+                                [class.has-error]="errors()['recipientName']" [(ngModel)]="recipientName" />
+                            @if (errors()['recipientName']) {
+                            <span class="field-error">{{ errors()['recipientName'] }}</span>
+                            }
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label">Phone Number <span class="req">*</span></label>
+                            <input type="text" name="addressPhone" class="mantine-input"
+                                [class.has-error]="errors()['addressPhone']" [(ngModel)]="addressPhone" />
+                            @if (errors()['addressPhone']) {
+                            <span class="field-error">{{ errors()['addressPhone'] }}</span>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="field-group">
+                        <label class="field-label">Street Address <span class="req">*</span></label>
+                        <input type="text" name="streetLine1" class="mantine-input"
+                            [class.has-error]="errors()['streetLine1']" placeholder="Street name, building number..."
+                            [(ngModel)]="streetLine1" />
+                        @if (errors()['streetLine1']) {
+                        <span class="field-error">{{ errors()['streetLine1'] }}</span>
+                        }
+                    </div>
+
+                    <div class="form-row-2">
+                        <div class="field-group">
+                            <label class="field-label">City <span class="req">*</span></label>
+                            <input type="text" name="city" class="mantine-input" [class.has-error]="errors()['city']"
+                                [(ngModel)]="city" />
+                            @if (errors()['city']) {
+                            <span class="field-error">{{ errors()['city'] }}</span>
+                            }
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label">State / Region</label>
+                            <input type="text" name="state" class="mantine-input" [(ngModel)]="state" />
+                        </div>
+                    </div>
+
+                    <div class="form-row-2">
+                        <div class="field-group">
+                            <label class="field-label">Postal Code <span class="req">*</span></label>
+                            <input type="text" name="postalCode" class="mantine-input"
+                                [class.has-error]="errors()['postalCode']" [(ngModel)]="postalCode" />
+                            @if (errors()['postalCode']) {
+                            <span class="field-error">{{ errors()['postalCode'] }}</span>
+                            }
+                        </div>
+                        <div class="field-group">
+                            <label class="field-label">Country Code <span class="req">*</span></label>
+                            <input type="text" name="countryCode" class="mantine-input" maxlength="3"
+                                placeholder="TN, US, FR..." [class.has-error]="errors()['countryCode']"
+                                [(ngModel)]="countryCode" />
+                            @if (errors()['countryCode']) {
+                            <span class="field-error">{{ errors()['countryCode'] }}</span>
+                            }
+                        </div>
+                    </div>
+                </div>
+                }
+            </div>
+
+            <p class="dedicated-note">
+                Name and profile picture have dedicated editors and are locked here.
+            </p>
+
+            <div class="modal-actions">
+                <button type="button" class="mantine-btn-outline" (click)="closed.emit()">Cancel</button>
+                <button type="submit" class="mantine-btn" [disabled]="saving()">
+                    {{ saving() ? 'Saving...' : 'Save Changes' }}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

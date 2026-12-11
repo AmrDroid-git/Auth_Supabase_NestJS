@@ -1,0 +1,128 @@
+<div class="profile-page">
+    @if (loading() && !profile()) {
+    <div class="mantine-paper loading-box">Loading your profile...</div>
+    } @else if (profile(); as user) {
+    <!-- Facebook-Style Profile Header Card -->
+    <div class="profile-hero">
+        <div class="cover-banner"></div>
+
+        <div class="hero-content">
+            <div class="avatar-ring">
+                @if (user.avatarUrl) {
+                <img [src]="user.avatarUrl" alt="Avatar" class="avatar-img" />
+                } @else {
+                <span class="avatar-initials">{{ initials() }}</span>
+                }
+            </div>
+
+            <div class="hero-info">
+                <div class="name-row">
+                    <h1 class="full-name">{{ user.name }} {{ user.surname }}</h1>
+                    @for (role of user.roles; track role) {
+                    <span class="role-badge">{{ role }}</span>
+                    }
+                </div>
+
+                <p class="handle-text">
+                    @if (user.username) {
+                    @{{ user.username }}
+                    } @else {
+                    <span class="muted">No nickname set yet</span>
+                    }
+                </p>
+            </div>
+
+            <!-- Facebook-Style Pen Edit Button -->
+            <button type="button" class="edit-pen-btn" (click)="openEdit()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                    <path d="m15 5 4 4" />
+                </svg>
+                <span>Edit profile</span>
+            </button>
+        </div>
+
+        <!-- Bio Section -->
+        <div class="bio-bar">
+            @if (user.bio) {
+            <p class="bio-text">{{ user.bio }}</p>
+            } @else {
+            <p class="bio-placeholder" (click)="openEdit()">
+                Add a short bio to tell people about yourself...
+            </p>
+            }
+        </div>
+    </div>
+
+    <!-- Details & Address Cards -->
+    <div class="profile-grid">
+        <div class="mantine-paper info-card">
+            <h3 class="card-title">About & Preferences</h3>
+            <dl class="detail-list">
+                <div class="detail-row">
+                    <dt>Email</dt>
+                    <dd>{{ user.email }}</dd>
+                </div>
+                <div class="detail-row">
+                    <dt>Phone</dt>
+                    <dd>{{ user.phoneNo }}</dd>
+                </div>
+                <div class="detail-row">
+                    <dt>Gender</dt>
+                    <dd>{{ user.gender || 'Not specified' }}</dd>
+                </div>
+                <div class="detail-row">
+                    <dt>Language & Currency</dt>
+                    <dd>{{ user.locale.toUpperCase() }} · {{ user.currency }}</dd>
+                </div>
+                <div class="detail-row">
+                    <dt>Timezone</dt>
+                    <dd>{{ user.timezone || 'Not set' }}</dd>
+                </div>
+                <div class="detail-row">
+                    <dt>Visibility</dt>
+                    <dd>{{ user.preferences?.profileVisibility || 'PUBLIC' }}</dd>
+                </div>
+                <div class="detail-row">
+                    <dt>Joined</dt>
+                    <dd>{{ user.createdAt | date: 'mediumDate' }}</dd>
+                </div>
+            </dl>
+        </div>
+
+        <div class="mantine-paper info-card">
+            <div class="card-header-row">
+                <h3 class="card-title">Default Address</h3>
+                <button type="button" class="dimmed-link" (click)="openEdit()">Edit</button>
+            </div>
+
+            @if (defaultAddress(); as addr) {
+            <div class="address-box">
+                <span class="addr-tag">{{ addr.label || 'Home' }} ({{ addr.type }})</span>
+                <p class="addr-name">{{ addr.recipientName }}</p>
+                <p>{{ addr.streetLine1 }}</p>
+                @if (addr.streetLine2) {
+                <p>{{ addr.streetLine2 }}</p>
+                }
+                <p>
+                    {{ addr.city }}@if (addr.state) {, {{ addr.state }}} {{ addr.postalCode }}
+                </p>
+                <p class="addr-country">{{ addr.countryCode }} · {{ addr.phoneNo }}</p>
+            </div>
+            } @else {
+            <div class="empty-address">
+                <p>No shipping or billing address added yet.</p>
+                <button type="button" class="mantine-btn-outline" (click)="openEdit()">
+                    + Add Address
+                </button>
+            </div>
+            }
+        </div>
+    </div>
+
+    @if (isEditOpen()) {
+    <app-edit-profile-modal [profile]="user" (closed)="closeEdit()" (saved)="closeEdit()" />
+    }
+    }
+</div>
