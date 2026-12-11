@@ -5,6 +5,8 @@ import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { Logger } from 'nestjs-pino';
 import { CustomErrorResponse } from '@lib/customResponse/customErrorResponse';
+import * as express from 'express';
+import { join } from 'path';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -15,6 +17,9 @@ async function bootstrap() {
   app.useLogger(app.get(Logger));
   //custom error response
   app.useGlobalFilters(new CustomErrorResponse());
+
+  // Serve local fallback uploads when SUPABASE_SERVICE_ROLE_KEY is not configured
+  app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
 
   //cors
   app.enableCors({

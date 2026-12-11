@@ -1,16 +1,23 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Patch,
+  Post,
   Req,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
   UsePipes,
   ValidationPipe,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '@auth/jwt-auth.guard';
-import { UsersService } from '@users/users.service';
+import { UploadedImageFile, UsersService } from '@users/users.service';
 import { UpdateProfileDto } from './users.dto';
+
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 @Controller('users')
 export class UsersController {
@@ -39,5 +46,39 @@ export class UsersController {
   )
   updateMyProfile(@Req() req: any, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateMyProfile(req.user.userId, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('me/avatar')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES } }),
+  )
+  uploadAvatar(@Req() req: any, @UploadedFile() file: UploadedImageFile) {
+    return this.usersService.uploadProfilePhoto(
+      req.user.userId,
+      'AVATAR',
+      file,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('me/avatar')
+  deleteAvatar(@Req() req: any) {
+    return this.usersService.deleteProfilePhoto(req.user.userId, 'AVATAR');
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('me/cover')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES } }),
+  )
+  uploadCover(@Req() req: any, @UploadedFile() file: UploadedImageFile) {
+    return this.usersService.uploadProfilePhoto(req.user.userId, 'COVER', file);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Delete('me/cover')
+  deleteCover(@Req() req: any) {
+    return this.usersService.deleteProfilePhoto(req.user.userId, 'COVER');
   }
 }

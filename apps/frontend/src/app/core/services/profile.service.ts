@@ -7,6 +7,7 @@ import { AuthService, USER_KEY } from './auth.service';
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY';
 export type ProfileVisibility = 'PUBLIC' | 'FRIENDS_ONLY' | 'PRIVATE';
 export type AddressType = 'SHIPPING' | 'BILLING' | 'BOTH';
+export type PhotoKind = 'avatar' | 'cover';
 
 export interface UserAddress {
   id?: string;
@@ -76,6 +77,23 @@ export class ProfileService {
   profile = signal<UserProfile | null>(null);
   loading = signal(false);
   saving = signal(false);
+  uploadingPhoto = signal(false);
+
+  private syncAuthUser(updated: UserProfile): void {
+    const stored = this.auth.currentUser();
+    if (!stored) return;
+    const merged = {
+      ...stored,
+      username: updated.username,
+      bio: updated.bio,
+      avatarUrl: updated.avatarUrl,
+      coverUrl: updated.coverUrl,
+      locale: updated.locale,
+      currency: updated.currency,
+    };
+    localStorage.setItem(USER_KEY, JSON.stringify(merged));
+    this.auth.currentUser.set(merged);
+  }
 
   async loadMyProfile(): Promise<UserProfile> {
     this.loading.set(true);
@@ -84,6 +102,7 @@ export class ProfileService {
         this.http.get<UserProfile>(`${environment.apiUrl}/users/me`),
       );
       this.profile.set(data);
+      this.syncAuthUser(data);
       return data;
     } finally {
       this.loading.set(false);
@@ -97,23 +116,40 @@ export class ProfileService {
         this.http.patch<UserProfile>(`${environment.apiUrl}/users/me`, payload),
       );
       this.profile.set(updated);
-
-      const stored = this.auth.currentUser();
-      if (stored) {
-        const merged = {
-          ...stored,
-          username: updated.username,
-          bio: updated.bio,
-          locale: updated.locale,
-          currency: updated.currency,
-        };
-        localStorage.setItem(USER_KEY, JSON.stringify(merged));
-        this.auth.currentUser.set(merged);
-      }
-
+      this.syncAuthUser(updated);
       return updated;
     } finally {
       this.saving.set(false);
+    }
+  }
+
+  async uploadPhoto(kind: PhotoKind, file: File): Promise<UserProfile> {
+    this.uploadingPhoto.set(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+      const updated = await firstValueFrom(
+        this.http.post<UserProfile>(`${environment.apiUrl}/users/me/${kind}`, formData),
+      );
+      this.profile.set(updated);
+      this.syncAuthUser(updated);
+      return updated;
+    } finally {
+      this.uploadingPhoto.set(false);
+    }
+  }
+
+  async deletePhoto(kind: PhotoKind): Promise<UserProfile> {
+    this.uploadingPhoto.set(true);
+    try {
+      const updated = await firstValueFrom(
+        this.http.delete<UserProfile>(`${environment.apiUrl}/users/me/${kind}`),
+      );
+      this.profile.set(updated);
+      this.syncAuthUser(updated);
+      return updated;
+    } finally {
+      this.uploadingPhoto.set(false);
     }
   }
 }

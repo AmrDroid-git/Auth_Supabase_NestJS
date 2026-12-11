@@ -4,14 +4,102 @@
     } @else if (profile(); as user) {
     <!-- Facebook-Style Profile Header Card -->
     <div class="profile-hero">
-        <div class="cover-banner"></div>
+        <!-- Clickable Cover Photo Banner -->
+        <div class="cover-banner" [style.background-image]="user.coverUrl ? 'url(' + user.coverUrl + ')' : null"
+            (click)="toggleMenu('cover', $event)">
+            <button type="button" class="cover-action-btn" (click)="toggleMenu('cover', $event)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="13" r="4" />
+                </svg>
+                <span>{{ user.coverUrl ? 'Edit cover photo' : 'Add cover photo' }}</span>
+            </button>
+
+            @if (activeMenu() === 'cover') {
+            <div class="photo-menu cover-menu" (click)="$event.stopPropagation()">
+                @if (user.coverUrl) {
+                <button type="button" class="photo-menu-item" (click)="openViewPhoto('cover')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                        <circle cx="8.5" cy="8.5" r="1.5" />
+                        <polyline points="21 15 16 10 5 21" />
+                    </svg>
+                    <span>View cover photo</span>
+                </button>
+                }
+                <button type="button" class="photo-menu-item" (click)="openUploadPhoto('cover')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                        <polyline points="17 8 12 3 7 8" />
+                        <line x1="12" y1="3" x2="12" y2="15" />
+                    </svg>
+                    <span>Edit cover photo</span>
+                </button>
+                @if (user.coverUrl) {
+                <button type="button" class="photo-menu-item danger" (click)="requestDeletePhoto('cover')">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                    </svg>
+                    <span>Delete cover photo</span>
+                </button>
+                }
+            </div>
+            }
+        </div>
 
         <div class="hero-content">
-            <div class="avatar-ring">
-                @if (user.avatarUrl) {
-                <img [src]="user.avatarUrl" alt="Avatar" class="avatar-img" />
-                } @else {
-                <span class="avatar-initials">{{ initials() }}</span>
+            <!-- Clickable Profile Photo Avatar -->
+            <div class="avatar-wrapper" (click)="toggleMenu('avatar', $event)">
+                <div class="avatar-ring">
+                    @if (user.avatarUrl) {
+                    <img [src]="user.avatarUrl" alt="Avatar" class="avatar-img" />
+                    } @else {
+                    <span class="avatar-initials">{{ initials() }}</span>
+                    }
+                </div>
+
+                <button type="button" class="avatar-camera-badge" title="Profile photo options"
+                    (click)="toggleMenu('avatar', $event)">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2.2">
+                        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                        <circle cx="12" cy="13" r="4" />
+                    </svg>
+                </button>
+
+                @if (activeMenu() === 'avatar') {
+                <div class="photo-menu avatar-menu" (click)="$event.stopPropagation()">
+                    @if (user.avatarUrl) {
+                    <button type="button" class="photo-menu-item" (click)="openViewPhoto('avatar')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <circle cx="12" cy="8" r="4" />
+                            <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
+                        </svg>
+                        <span>View profile photo</span>
+                    </button>
+                    }
+                    <button type="button" class="photo-menu-item" (click)="openUploadPhoto('avatar')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                            <polyline points="17 8 12 3 7 8" />
+                            <line x1="12" y1="3" x2="12" y2="15" />
+                        </svg>
+                        <span>Edit profile photo</span>
+                    </button>
+                    @if (user.avatarUrl) {
+                    <button type="button" class="photo-menu-item danger" (click)="requestDeletePhoto('avatar')">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2">
+                            <polyline points="3 6 5 6 21 6" />
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                        </svg>
+                        <span>Delete profile photo</span>
+                    </button>
+                    }
+                </div>
                 }
             </div>
 
@@ -121,8 +209,46 @@
         </div>
     </div>
 
+    <!-- Edit Details Modal -->
     @if (isEditOpen()) {
     <app-edit-profile-modal [profile]="user" (closed)="closeEdit()" (saved)="closeEdit()" />
+    }
+
+    <!-- Upload Avatar / Cover Modal -->
+    @if (uploadKind(); as kind) {
+    <app-photo-upload-modal [kind]="kind" (closed)="uploadKind.set(null)" (uploaded)="uploadKind.set(null)" />
+    }
+
+    <!-- Full-Screen Photo Lightbox -->
+    @if (viewingPhoto(); as photo) {
+    <app-photo-viewer-modal [imageUrl]="photo.url" [title]="photo.title" (closed)="viewingPhoto.set(null)" />
+    }
+
+    <!-- Confirm Photo Delete Modal -->
+    @if (confirmDeleteKind(); as delKind) {
+    <div class="modal-backdrop" (click)="confirmDeleteKind.set(null)">
+        <div class="modal-card" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+                <h3>{{ delKind === 'avatar' ? 'Delete Profile Photo?' : 'Delete Cover Photo?' }}</h3>
+                <button type="button" class="toast-close" (click)="confirmDeleteKind.set(null)">
+                    ×
+                </button>
+            </div>
+            <p style="font-size: 14px; color: #495057;">
+                Are you sure you want to remove your current
+                {{ delKind === 'avatar' ? 'profile photo' : 'cover photo' }}?
+            </p>
+            <div class="modal-actions">
+                <button type="button" class="mantine-btn-outline" (click)="confirmDeleteKind.set(null)">
+                    Cancel
+                </button>
+                <button type="button" class="mantine-btn danger-btn" [disabled]="deletingPhoto()"
+                    (click)="confirmDelete()">
+                    {{ deletingPhoto() ? 'Deleting...' : 'Delete' }}
+                </button>
+            </div>
+        </div>
+    </div>
     }
     }
 </div>
