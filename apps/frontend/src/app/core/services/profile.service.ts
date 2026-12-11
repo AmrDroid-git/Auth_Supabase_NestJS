@@ -55,6 +55,7 @@ export interface UserProfile {
   roles: string[];
   preferences: UserPreference | null;
   addresses: UserAddress[];
+  nameHistory: UserNameHistoryItem[];
 }
 
 export interface UpdateProfilePayload {
@@ -69,6 +70,20 @@ export interface UpdateProfilePayload {
   defaultAddress?: Omit<UserAddress, 'id' | 'isDefault'>;
 }
 
+export interface UserNameHistoryItem {
+  id: string;
+  oldName: string;
+  oldSurname: string;
+  reason: string | null;
+  changedAt: string;
+}
+
+export interface UpdateNamePayload {
+  name: string;
+  surname: string;
+  reason?: string | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class ProfileService {
   private http = inject(HttpClient);
@@ -78,12 +93,15 @@ export class ProfileService {
   loading = signal(false);
   saving = signal(false);
   uploadingPhoto = signal(false);
+  savingName = signal(false);
 
   private syncAuthUser(updated: UserProfile): void {
     const stored = this.auth.currentUser();
     if (!stored) return;
     const merged = {
       ...stored,
+      name: updated.name,
+      surname: updated.surname,
       username: updated.username,
       bio: updated.bio,
       avatarUrl: updated.avatarUrl,
@@ -93,6 +111,20 @@ export class ProfileService {
     };
     localStorage.setItem(USER_KEY, JSON.stringify(merged));
     this.auth.currentUser.set(merged);
+  }
+
+  async updateMyName(payload: UpdateNamePayload): Promise<UserProfile> {
+    this.savingName.set(true);
+    try {
+      const updated = await firstValueFrom(
+        this.http.patch<UserProfile>(`${environment.apiUrl}/users/me/name`, payload),
+      );
+      this.profile.set(updated);
+      this.syncAuthUser(updated);
+      return updated;
+    } finally {
+      this.savingName.set(false);
+    }
   }
 
   async loadMyProfile(): Promise<UserProfile> {

@@ -123,3 +123,25 @@ export class UpdateProfileDto {
   @Type(() => UpdateAddressDto)
   defaultAddress?: UpdateAddressDto;
 }
+
+export class UpdateNameDto {
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(2, { message: 'First name must be at least 2 characters' })
+  @MaxLength(60, { message: 'First name cannot exceed 60 characters' })
+  name!: string;
+
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @MinLength(1, { message: 'Last name is required' })
+  @MaxLength(60, { message: 'Last name cannot exceed 60 characters' })
+  surname!: string;
+
+  @IsOptional()
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.trim() === '' ? null : value?.trim(),
+  )
+  @IsString()
+  @MaxLength(150, { message: 'Reason cannot exceed 150 characters' })
+  reason?: string | null;
+}

@@ -11,7 +11,7 @@ import * as fs from 'fs/promises';
 import { join } from 'path';
 import { MediaType } from '../../generated/prisma';
 import { PrismaService } from '../prisma/prisma.service';
-import { UpdateProfileDto } from './users.dto';
+import { UpdateNameDto, UpdateProfileDto } from './users.dto';
 
 export interface UploadedImageFile {
   fieldname: string;
@@ -80,6 +80,16 @@ export class UsersService {
         },
         addresses: {
           orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+        },
+        nameHistory: {
+          orderBy: { changedAt: 'desc' },
+          select: {
+            id: true,
+            oldName: true,
+            oldSurname: true,
+            reason: true,
+            changedAt: true,
+          },
         },
       },
     });
@@ -171,6 +181,49 @@ export class UsersService {
           });
         }
       }
+    });
+
+    return this.getMyProfile(userId);
+  }
+
+  async updateMyName(userId: string, dto: UpdateNameDto) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        name: true,
+        surname: true,
+        deletedAt: true,
+      },
+    });
+
+    if (!user || user.deletedAt) {
+      throw new NotFoundException('User profile not found');
+    }
+
+    if (user.name === dto.name && user.surname === dto.surname) {
+      throw new BadRequestException(
+        'Please enter a different first or last name',
+      );
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.userNameHistory.create({
+        data: {
+          userId,
+          oldName: user.name,
+          oldSurname: user.surname,
+          reason: dto.reason ?? null,
+        },
+      });
+
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          name: dto.name,
+          surname: dto.surname,
+        },
+      });
     });
 
     return this.getMyProfile(userId);

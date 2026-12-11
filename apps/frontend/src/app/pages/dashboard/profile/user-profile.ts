@@ -5,6 +5,8 @@ import { AuthService } from '../../../core/services/auth.service';
 import { EditProfileModalComponent } from './edit-profile-modal/edit-profile-modal';
 import { PhotoUploadModalComponent } from './photo-upload-modal/photo-upload-modal';
 import { PhotoViewerModalComponent } from './photo-viewer-modal/photo-viewer-modal';
+import { EditNameModalComponent } from './edit-name-modal/edit-name-modal';
+import { NameHistoryModalComponent } from './name-history-modal/name-history-modal';
 
 @Component({
   selector: 'app-user-profile',
@@ -14,6 +16,8 @@ import { PhotoViewerModalComponent } from './photo-viewer-modal/photo-viewer-mod
     EditProfileModalComponent,
     PhotoUploadModalComponent,
     PhotoViewerModalComponent,
+    EditNameModalComponent,
+    NameHistoryModalComponent,
   ],
   templateUrl: './user-profile.html',
   styleUrl: './user-profile.css',
@@ -27,6 +31,8 @@ export class UserProfileComponent implements OnInit {
   deletingPhoto = this.profileService.uploadingPhoto;
 
   isEditOpen = signal(false);
+  isEditNameOpen = signal(false);
+  isNameHistoryOpen = signal(false);
   activeMenu = signal<PhotoKind | null>(null);
   uploadKind = signal<PhotoKind | null>(null);
   viewingPhoto = signal<{ url: string; title: string } | null>(null);
@@ -63,6 +69,8 @@ export class UserProfileComponent implements OnInit {
     this.viewingPhoto.set(null);
     this.uploadKind.set(null);
     this.confirmDeleteKind.set(null);
+    this.isEditNameOpen.set(false);
+    this.isNameHistoryOpen.set(false);
   }
 
   toggleMenu(kind: PhotoKind, event: Event): void {
@@ -125,5 +133,14 @@ export class UserProfileComponent implements OnInit {
 
   closeEdit(): void {
     this.isEditOpen.set(false);
+  }
+
+  openEditName(): void {
+    this.isNameHistoryOpen.set(false);
+    this.isEditNameOpen.set(true);
+  }
+
+  openNameHistory(): void {
+    this.isNameHistoryOpen.set(true);
   }
 }

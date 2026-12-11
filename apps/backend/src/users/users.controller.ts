@@ -15,7 +15,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '@auth/jwt-auth.guard';
 import { UploadedImageFile, UsersService } from '@users/users.service';
-import { UpdateProfileDto } from './users.dto';
+import { UpdateNameDto, UpdateProfileDto } from './users.dto';
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
@@ -46,6 +46,19 @@ export class UsersController {
   )
   updateMyProfile(@Req() req: any, @Body() dto: UpdateProfileDto) {
     return this.usersService.updateMyProfile(req.user.userId, dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('me/name')
+  @UsePipes(
+    new ValidationPipe({
+      whitelist: true,
+      forbidNonWhitelisted: true,
+      transform: true,
+    }),
+  )
+  updateMyName(@Req() req: any, @Body() dto: UpdateNameDto) {
+    return this.usersService.updateMyName(req.user.userId, dto);
   }
 
   @UseGuards(JwtAuthGuard)

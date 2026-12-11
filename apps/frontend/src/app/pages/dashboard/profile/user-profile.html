@@ -105,7 +105,23 @@
 
             <div class="hero-info">
                 <div class="name-row">
-                    <h1 class="full-name">{{ user.name }} {{ user.surname }}</h1>
+                    <h1 class="full-name clickable-name" title="Click to view name history" (click)="openNameHistory()">
+                        {{ user.name }} {{ user.surname }}
+                        @if (user.nameHistory?.length) {
+                        <span class="history-count-pill" title="View previous names">
+                            {{ user.nameHistory.length }} prev
+                        </span>
+                        }
+                    </h1>
+
+                    <button type="button" class="inline-name-edit-btn" title="Edit full name" (click)="openEditName()">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />
+                            <path d="m15 5 4 4" />
+                        </svg>
+                    </button>
+
                     @for (role of user.roles; track role) {
                     <span class="role-badge">{{ role }}</span>
                     }
@@ -212,6 +228,16 @@
     <!-- Edit Details Modal -->
     @if (isEditOpen()) {
     <app-edit-profile-modal [profile]="user" (closed)="closeEdit()" (saved)="closeEdit()" />
+    }
+
+    <!-- Dedicated Edit Full Name Modal -->
+    @if (isEditNameOpen()) {
+    <app-edit-name-modal [profile]="user" (closed)="isEditNameOpen.set(false)" (saved)="isEditNameOpen.set(false)" />
+    }
+
+    <!-- Previous Names History Modal -->
+    @if (isNameHistoryOpen()) {
+    <app-name-history-modal [profile]="user" (closed)="isNameHistoryOpen.set(false)" (editRequested)="openEditName()" />
     }
 
     <!-- Upload Avatar / Cover Modal -->
