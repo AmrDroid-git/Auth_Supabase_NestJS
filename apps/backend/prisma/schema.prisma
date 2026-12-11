@@ -10,27 +10,52 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model User {
-  id          String   @id @default(uuid())
-  email       String   @unique
+  id          String        @id @default(uuid())
+  email       String        @unique
   password    String
   name        String
   surname     String
   dateOfBirth DateTime
-  phoneNo     String   @unique
-  provider    Provider @default(EMAIL) // 'EMAIL', 'GOOGLE', 'FACEBOOK'
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  phoneNo     String        @unique
+  provider    Provider      @default(EMAIL) // 'EMAIL', 'GOOGLE', 'FACEBOOK'
+  username    String?       @unique
+  bio         String?
+  gender      Gender?
+  avatarUrl   String?
+  coverUrl    String?
+  status      AccountStatus @default(ACTIVE)
+  isVerified  Boolean       @default(false)
+  locale      String        @default("en")
+  currency    String        @default("USD")
+  timezone    String?
+  lastLoginAt DateTime?
+  lastSeenAt  DateTime?
+  metadata    Json?
+  deletedAt   DateTime?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  roles       UserRole[]
+  nameHistory UserNameHistory[]
+  media       UserMedia[]
+  addresses   UserAddress[]
+  preferences UserPreference?
+
+  @@index([status])
+  @@index([createdAt])
 }
 
 model OAuthUser {
   id        String   @id @default(uuid())
   email     String   @unique
   fullName  String
+  avatarUrl String?
   provider  Provider @default(EMAIL) // 'EMAIL', 'GOOGLE', 'FACEBOOK'
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -40,6 +65,128 @@ enum Provider {
   EMAIL
   FACEBOOK
   GOOGLE
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+  DEACTIVATED
+  PENDING_DELETION
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum MediaType {
+  AVATAR
+  COVER
+  GALLERY
+  DOCUMENT
+}
+
+enum AddressType {
+  SHIPPING
+  BILLING
+  BOTH
+}
+
+enum ProfileVisibility {
+  PUBLIC
+  FRIENDS_ONLY
+  PRIVATE
+}
+
+model Role {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  description String?
+  permissions String[]   @default([])
+  isSystem    Boolean    @default(false)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  users       UserRole[]
+}
+
+model UserRole {
+  userId     String
+  roleId     String
+  assignedAt DateTime @default(now())
+  assignedBy String?
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role       Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model UserNameHistory {
+  id          String   @id @default(uuid())
+  userId      String
+  oldName     String
+  oldSurname  String
+  oldUsername String?
+  reason      String?
+  changedAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, changedAt])
+}
+
+model UserMedia {
+  id         String    @id @default(uuid())
+  userId     String
+  type       MediaType @default(AVATAR)
+  url        String
+  storageKey String?
+  mimeType   String?
+  sizeBytes  Int?
+  width      Int?
+  height     Int?
+  caption    String?
+  isCurrent  Boolean   @default(false)
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, isCurrent])
+}
+
+model UserAddress {
+  id            String      @id @default(uuid())
+  userId        String
+  label         String?
+  type          AddressType @default(BOTH)
+  recipientName String
+  phoneNo       String
+  streetLine1   String
+  streetLine2   String?
+  city          String
+  state         String?
+  postalCode    String
+  countryCode   String
+  isDefault     Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isDefault])
+}
+
+model UserPreference {
+  userId             String            @id
+  profileVisibility  ProfileVisibility @default(PUBLIC)
+  showOnlineStatus   Boolean           @default(true)
+  emailNotifications Boolean           @default(true)
+  pushNotifications  Boolean           @default(true)
+  marketingEmails    Boolean           @default(false)
+  twoFactorEnabled   Boolean           @default(false)
+  theme              String            @default("system")
+  updatedAt          DateTime          @updatedAt
+  user               User              @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model PasswordResetToken {
